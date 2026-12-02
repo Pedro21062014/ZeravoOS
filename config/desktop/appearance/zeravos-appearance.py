@@ -92,17 +92,25 @@ class AppearanceWindow(Adw.ApplicationWindow):
         mode_row.add_suffix(mode_box)
         theme_group.add(mode_row)
 
-        wp_row = Adw.ActionRow(title="Wallpaper ZeravoOS")
-        wp_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        wp_box.set_valign(Gtk.Align.CENTER)
+        wp_row = Adw.ActionRow(title="Wallpapers ZeravoOS & Brasil")
+        wp_flow = Gtk.FlowBox()
+        wp_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        wp_flow.set_max_children_per_line(3)
+        wp_flow.set_row_spacing(6)
+        wp_flow.set_column_spacing(6)
+        wp_flow.set_valign(Gtk.Align.CENTER)
         for name, path in [
-            ("Cupertino Waves", "/usr/share/backgrounds/zeravos/zeravos-cupertino.jpg"),
-            ("Cupertino Peaks", "/usr/share/backgrounds/zeravos/zeravos-peaks.jpg"),
+            ("Cupertino (Padrão)", "/usr/share/backgrounds/zeravos/zeravos-cupertino.jpg"),
+            ("ZeravoOS Logo", "/usr/share/backgrounds/zeravos/zeravos-brand.jpg"),
+            ("Cristo Redentor", "/usr/share/backgrounds/zeravos/zeravos-cristo-redentor.jpg"),
+            ("Cataratas do Iguaçu", "/usr/share/backgrounds/zeravos/zeravos-cataratas-iguacu.jpg"),
+            ("Lençóis Maranhenses", "/usr/share/backgrounds/zeravos/zeravos-lencois-maranhenses.jpg"),
+            ("Montanhas", "/usr/share/backgrounds/zeravos/zeravos-peaks.jpg"),
         ]:
             b = Gtk.Button(label=name)
             b.connect("clicked", lambda _b, p=path: self.apply_wallpaper(p))
-            wp_box.append(b)
-        wp_row.add_suffix(wp_box)
+            wp_flow.append(b)
+        wp_row.add_suffix(wp_flow)
         theme_group.add(wp_row)
 
         # --- 3. Fonts ---

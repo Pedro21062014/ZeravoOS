@@ -201,8 +201,9 @@ cp -r "$THEME_CACHE/WhiteSur-cursors/dist" "$CHROOT/usr/share/icons/WhiteSur-cur
 log "Aplicando identidade visual ZeravoOS (Wallpapers, Plymouth, Calamares, GNOME macOS Cupertino)..."
 
 # Wallpapers & Logos
-mkdir -p "$CHROOT/usr/share/backgrounds/zeravos" "$CHROOT/usr/share/pixmaps"
+mkdir -p "$CHROOT/usr/share/backgrounds/zeravos" "$CHROOT/usr/share/pixmaps" "$CHROOT/usr/share/gnome-background-properties"
 cp "$REPO_DIR/assets/wallpapers/"*.jpg "$CHROOT/usr/share/backgrounds/zeravos/"
+cp "$REPO_DIR/config/desktop/gnome/zeravos-wallpapers.xml" "$CHROOT/usr/share/gnome-background-properties/zeravos-wallpapers.xml"
 cp "$REPO_DIR/assets/logo/"*.png "$CHROOT/usr/share/pixmaps/"
 
 # Casper live session configuration (must be written BEFORE update-initramfs)
