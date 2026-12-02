@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Picom Compositor
+Exec=picom --config /etc/xdg/picom.conf -b
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,38 @@
+# ZeravoOS macOS-style minimal boot splash
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+logo.image = Image("zeravos-boot.png");
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(Window.GetWidth() / 2 - logo.image.GetWidth() / 2);
+logo.sprite.SetY(Window.GetHeight() / 2 - logo.image.GetHeight() / 2 - 30);
+logo.sprite.SetOpacity(1);
+
+# Sleek macOS-style progress bar
+bar_width = 240;
+bar_height = 6;
+bar_x = Window.GetWidth() / 2 - bar_width / 2;
+bar_y = Window.GetHeight() / 2 + logo.image.GetHeight() / 2 + 10;
+
+progress_box.image = Image.Text("", 1, 1, 1);
+bar_bg = Sprite();
+bar_bg_img = Image("progress-bg.png");
+if (bar_bg_img) {
+    bar_bg.SetImage(bar_bg_img);
+    bar_bg.SetPosition(bar_x, bar_y, 1);
+}
+
+progress_bar = Sprite();
+progress_img = Image("progress-fg.png");
+
+fun progress_callback(duration, progress) {
+    if (progress_img) {
+        w = Math.Int(bar_width * progress);
+        if (w < 4) w = 4;
+        scaled = progress_img.Scale(w, bar_height);
+        progress_bar.SetImage(scaled);
+        progress_bar.SetPosition(bar_x, bar_y, 2);
+    }
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);

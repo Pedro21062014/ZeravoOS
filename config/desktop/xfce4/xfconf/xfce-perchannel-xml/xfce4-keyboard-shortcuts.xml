@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-keyboard-shortcuts" version="1.0">
+  <property name="commands" type="empty">
+    <property name="default" type="empty">
+      <property name="&lt;Super&gt;space" type="string" value="rofi -show drun -theme /etc/xdg/rofi/spotlight.rasi"/>
+      <property name="&lt;Alt&gt;F2" type="string" value="rofi -show drun -theme /etc/xdg/rofi/spotlight.rasi"/>
+      <property name="&lt;Super&gt;t" type="string" value="xfce4-terminal"/>
+      <property name="&lt;Super&gt;e" type="string" value="thunar"/>
+      <property name="Print" type="string" value="xfce4-screenshooter"/>
+    </property>
+    <property name="custom" type="empty">
+      <property name="&lt;Super&gt;space" type="string" value="rofi -show drun -theme /etc/xdg/rofi/spotlight.rasi"/>
+      <property name="&lt;Super&gt;t" type="string" value="xfce4-terminal"/>
+      <property name="&lt;Super&gt;e" type="string" value="thunar"/>
+      <property name="override" type="bool" value="true"/>
+    </property>
+  </property>
+</channel>

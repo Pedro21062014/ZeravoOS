@@ -1,0 +1,71 @@
+* {
+    bg: rgba(28, 28, 32, 0.88);
+    bg-alt: rgba(255, 255, 255, 0.12);
+    fg: #f5f5f7;
+    fg-muted: #98989d;
+    accent: #0a84ff;
+    background-color: transparent;
+    text-color: @fg;
+    font: "Inter 12";
+}
+
+window {
+    width: 620px;
+    background-color: @bg;
+    border: 1px solid;
+    border-color: rgba(255, 255, 255, 0.16);
+    border-radius: 16px;
+    padding: 14px;
+    location: center;
+    y-offset: -80px;
+}
+
+mainbox {
+    children: [inputbar, listview];
+    spacing: 12px;
+}
+
+inputbar {
+    children: [prompt, entry];
+    background-color: rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 10px 14px;
+    spacing: 10px;
+}
+
+prompt {
+    text-color: @accent;
+    font: "Inter Bold 13";
+}
+
+entry {
+    placeholder: "Buscar aplicativos e sistema (Spotlight)...";
+    placeholder-color: @fg-muted;
+}
+
+listview {
+    lines: 7;
+    columns: 1;
+    fixed-height: false;
+    scrollbar: false;
+    spacing: 4px;
+}
+
+element {
+    padding: 8px 12px;
+    border-radius: 10px;
+    spacing: 12px;
+}
+
+element selected {
+    background-color: @accent;
+    text-color: #ffffff;
+}
+
+element-icon {
+    size: 28px;
+}
+
+element-text {
+    vertical-align: 0.5;
+}

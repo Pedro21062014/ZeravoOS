@@ -1,0 +1,16 @@
+/* ZeravoOS macOS Dock Hover Glow & Lift Effect */
+#dashtodockContainer .dash-item-container .app-well-app .overview-icon,
+#dashtodockContainer .dash-item-container .show-apps .overview-icon {
+    transition-duration: 160ms;
+    border-radius: 14px;
+    border: 1px solid transparent;
+}
+
+#dashtodockContainer .dash-item-container .app-well-app:hover .overview-icon,
+#dashtodockContainer .dash-item-container .show-apps:hover .overview-icon {
+    background-color: rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.50);
+    border-radius: 14px;
+    transition-duration: 130ms;
+}

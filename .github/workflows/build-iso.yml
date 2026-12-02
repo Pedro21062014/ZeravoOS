@@ -1,0 +1,45 @@
+name: Build ZeravoOS ISO
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'build.sh'
+      - 'config/**'
+      - 'assets/**'
+
+jobs:
+  build-iso:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          df -h
+
+      - name: Install ISO build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools curl wget git
+
+      - name: Build ZeravoOS 24.04 LTS ISO
+        run: sudo bash build.sh
+
+      - name: Generate SHA256 checksums
+        run: |
+          cd dist
+          sha256sum ZeravoOS-24.04-amd64.iso > SHA256SUMS.txt
+          ls -lh
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZeravoOS-24.04-amd64-iso
+          path: |
+            dist/ZeravoOS-24.04-amd64.iso
+            dist/SHA256SUMS.txt
+          retention-days: 14

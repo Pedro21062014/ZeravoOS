@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Finder
+Comment=Gerenciador de arquivos
+Exec=thunar %F
+Icon=org.xfce.thunar
+Terminal=false
+Type=Application
+Categories=System;FileManager;
+StartupNotify=true

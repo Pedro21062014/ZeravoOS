@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Launchpad
+Comment=Todos os aplicativos
+Exec=xfce4-appfinder
+Icon=org.xfce.appfinder
+Terminal=false
+Type=Application
+Categories=Utility;
+StartupNotify=true

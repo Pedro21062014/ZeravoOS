@@ -1,0 +1,35 @@
+---
+componentName: zeravos
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 960px,620px
+windowPlacement: center
+
+strings:
+    productName:         "ZeravoOS"
+    shortProductName:    "ZeravoOS"
+    version:             "24.04 LTS (Cupertino Edition)"
+    shortVersion:        "24.04 LTS"
+    versionedName:       "ZeravoOS 24.04 LTS"
+    shortVersionedName:  "ZeravoOS 24.04"
+    bootloaderEntryName: "ZeravoOS"
+    productUrl:          "https://github.com/Pedro21062014/ZeravoOS"
+    supportUrl:          "https://github.com/Pedro21062014/ZeravoOS/issues"
+    knownIssuesUrl:      "https://github.com/Pedro21062014/ZeravoOS/issues"
+    releaseNotesUrl:     "https://github.com/Pedro21062014/ZeravoOS/releases"
+
+images:
+    productLogo:         "zeravos-logo.png"
+    productIcon:         "zeravos-logo.png"
+    productWelcome:      "zeravos-logo.png"
+
+slideshow: "show.qml"
+slideshowAPI: 2
+
+style:
+   sidebarBackground:    "#1c1c1e"
+   sidebarText:          "#e5e5ea"
+   sidebarTextSelect:    "#ffffff"
+   sidebarTextHighlight: "#0a84ff"

@@ -1,0 +1,44 @@
+[org/gnome/shell]
+enabled-extensions=['ubuntu-dock@ubuntu.com', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ubuntu-appindicators@ubuntu.com']
+favorite-apps=['org.gnome.Nautilus.desktop', 'brave-browser.desktop', 'org.gnome.Terminal.desktop', 'vlc.desktop', 'org.gnome.Software.desktop', 'zeravos-appearance.desktop', 'gnome-control-center.desktop', 'calamares.desktop']
+
+[org/gnome/shell/extensions/user-theme]
+name='WhiteSur-Dark'
+
+[org/gnome/shell/extensions/dash-to-dock]
+dock-position='BOTTOM'
+extend-height=false
+dock-fixed=true
+intellihide=false
+transparency-mode='FIXED'
+background-opacity=0.68
+dash-max-icon-size=48
+icon-size-fixed=true
+always-center-icons=true
+show-trash=true
+show-mounts=false
+show-apps-at-top=false
+custom-theme-shrink=true
+running-indicator-style='DOTS'
+
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+gtk-theme='WhiteSur-Dark'
+icon-theme='WhiteSur-dark'
+cursor-theme='WhiteSur-cursors'
+font-name='Inter 10'
+document-font-name='Inter 10'
+monospace-font-name='JetBrains Mono 10'
+enable-hot-corners=false
+
+[org/gnome/desktop/wm/preferences]
+button-layout='close,minimize,maximize:'
+titlebar-font='Inter SemiBold 10'
+
+[org/gnome/desktop/background]
+picture-uri='file:///usr/share/backgrounds/zeravos/zeravos-cupertino.jpg'
+picture-uri-dark='file:///usr/share/backgrounds/zeravos/zeravos-cupertino.jpg'
+picture-options='zoom'
+
+[org/gnome/desktop/screensaver]
+picture-uri='file:///usr/share/backgrounds/zeravos/zeravos-cupertino.jpg'

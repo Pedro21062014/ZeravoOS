@@ -1,0 +1,45 @@
+/* ZeravoOS macOS Sonoma/Sequoia Top Bar styling */
+.xfce4-panel,
+.xfce4-panel.background {
+    background-color: rgba(22, 22, 26, 0.78);
+    color: #f5f5f7;
+    font-family: "Inter", sans-serif;
+    font-size: 13px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.xfce4-panel label,
+.xfce4-panel menuitem,
+.xfce4-panel .menubar > menuitem > label {
+    color: #f5f5f7;
+    font-weight: 500;
+}
+
+.xfce4-panel button,
+.xfce4-panel togglebutton {
+    background: transparent;
+    border: none;
+    border-radius: 6px;
+    box-shadow: none;
+    padding: 0 6px;
+    margin: 2px 1px;
+    color: #f5f5f7;
+    min-height: 20px;
+}
+
+.xfce4-panel button:hover,
+.xfce4-panel togglebutton:hover,
+.xfce4-panel menuitem:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+}
+
+.xfce4-panel menubar {
+    background: transparent;
+    border: none;
+}
+
+.xfce4-panel menubar > menuitem {
+    padding: 1px 8px;
+    border-radius: 5px;
+    color: #f5f5f7;
+}

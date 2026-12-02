@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ZeravoOS
+Description=ZeravoOS macOS Cupertino Boot Splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/zeravos
+ScriptFile=/usr/share/plymouth/themes/zeravos/zeravos.script

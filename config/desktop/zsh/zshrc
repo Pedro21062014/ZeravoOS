@@ -1,0 +1,26 @@
+# ZeravoOS Zsh configuration (macOS Cupertino Edition)
+export LANG=pt_BR.UTF-8
+export EDITOR=nano
+
+HISTFILE=~/.zsh_history
+HISTSIZE=5000
+SAVEHIST=5000
+setopt HIST_IGNORE_DUPS SHARE_HISTORY
+
+autoload -Uz compinit && compinit
+zstyle ':completion:*' menu select
+
+# Sleek macOS-inspired prompt
+autoload -Uz colors && colors
+PROMPT='%F{cyan}%n%f@%F{blue}%m%f %F{yellow}%~%f %# '
+
+alias ll='ls -la --color=auto'
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
+alias update='sudo apt update && sudo apt upgrade'
+alias sysinfo='neofetch 2>/dev/null || fastfetch 2>/dev/null || uname -a'
+
+# Show system info on interactive terminal open if available
+if [[ -o interactive ]] && command -v neofetch >/dev/null 2>&1; then
+    neofetch
+fi

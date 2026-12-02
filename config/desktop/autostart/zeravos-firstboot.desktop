@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=ZeravoOS First Boot Setup
+Exec=/usr/local/bin/zeravos-firstboot.sh
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
