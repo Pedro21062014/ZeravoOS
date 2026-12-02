@@ -1,6 +1,6 @@
 # ZeravoOS 24.04 LTS — macOS Cupertino Edition
 
-> **Bilingual Documentation:** [English](#english) • [Interface Showcase](#interface--screenshots--capturas-da-interface) • [Português](#português)
+> **Bilingual Documentation:** [English](#english) • [Português](#português)
 
 ![ZeravoOS Banner](assets/wallpapers/zeravos-brand.jpg)
 
@@ -17,6 +17,27 @@
 - **ZeravoOS `Appearance` App**: Built-in GTK4/Libadwaita app to switch live between **macOS**, **Windows 11**, and **Ubuntu** layouts, Dark/Light mode, fonts, text scaling, dock size/opacity, animations, and 6 wallpapers.
 - **Custom Boot & Installer**: Minimalist black **Plymouth** splash with the official white **Z** logo, and **Calamares** graphical installer.
 - **Included Apps**: **Brave Browser** (official `.deb` repo), **GNOME Files (Nautilus)**, **GNOME Terminal** (`zsh` + `neofetch`), **VLC**, **GNOME Software** (Flatpak support), **Timeshift**, and **htop**.
+
+### 🖥️ Interface & Screenshots
+
+#### Desktop, Dock Hover Effect & `Appearance` App
+![ZeravoOS Dock Hover](screenshots/gnome_dock_hover.png)
+
+#### GNOME Files (Finder) & Terminal (`zsh` + `neofetch`)
+![ZeravoOS Finder and Terminal](screenshots/gnome_terminal_open.png)
+
+#### Plymouth Boot Splash (White Z Logo)
+![ZeravoOS Boot Splash](screenshots/zeravos_boot_white_z.png)
+
+#### Included Wallpapers
+
+| Cupertino Waves (Default) | ZeravoOS Brand | Cristo Redentor (Rio) |
+|---|---|---|
+| ![Cupertino Waves](assets/wallpapers/zeravos-cupertino.jpg) | ![ZeravoOS Brand](assets/wallpapers/zeravos-brand.jpg) | ![Cristo Redentor](assets/wallpapers/zeravos-cristo-redentor.jpg) |
+
+| Cataratas do Iguaçu | Lençóis Maranhenses | Cupertino Peaks |
+|---|---|---|
+| ![Cataratas do Iguaçu](assets/wallpapers/zeravos-cataratas-iguacu.jpg) | ![Lençóis Maranhenses](assets/wallpapers/zeravos-lencois-maranhenses.jpg) | ![Cupertino Peaks](assets/wallpapers/zeravos-peaks.jpg) |
 
 ### 🔑 Default Live Session Credentials
 - **Username**: `zeravo`
@@ -38,30 +59,6 @@ sync
 
 ---
 
-<a name="interface--screenshots--capturas-da-interface"></a>
-## 🖥️ Interface & Screenshots / Capturas da Interface
-
-### Desktop, Dock Hover Effect & `Appearance` App
-![ZeravoOS Dock Hover](screenshots/gnome_dock_hover.png)
-
-### GNOME Files (Finder) & Terminal (`zsh` + `neofetch`)
-![ZeravoOS Finder and Terminal](screenshots/gnome_terminal_open.png)
-
-### Plymouth Boot Splash (White Z Logo)
-![ZeravoOS Boot Splash](screenshots/zeravos_boot_white_z.png)
-
-### Included Wallpapers / Papéis de Parede Incluídos
-
-| Cupertino Waves (Default) | ZeravoOS Brand | Cristo Redentor (Rio) |
-|---|---|---|
-| ![Cupertino Waves](assets/wallpapers/zeravos-cupertino.jpg) | ![ZeravoOS Brand](assets/wallpapers/zeravos-brand.jpg) | ![Cristo Redentor](assets/wallpapers/zeravos-cristo-redentor.jpg) |
-
-| Cataratas do Iguaçu | Lençóis Maranhenses | Cupertino Peaks |
-|---|---|---|
-| ![Cataratas do Iguaçu](assets/wallpapers/zeravos-cataratas-iguacu.jpg) | ![Lençóis Maranhenses](assets/wallpapers/zeravos-lencois-maranhenses.jpg) | ![Cupertino Peaks](assets/wallpapers/zeravos-peaks.jpg) |
-
----
-
 <a name="português"></a>
 ## 🇧🇷 Português
 
@@ -73,6 +70,27 @@ O **ZeravoOS** é uma distribuição Linux baseada no **Ubuntu 24.04 LTS (Noble 
 - **App ZeravoOS `Appearance`**: aplicativo nativo em GTK4/Libadwaita para alternar ao vivo entre os layouts **macOS**, **Windows 11** e **Ubuntu**, modo Escuro/Claro, fontes, escala de texto, tamanho/opacidade do Dock, animações e 6 papéis de parede.
 - **Boot e Instalador Personalizados**: tela de boot **Plymouth** minimalista preta com o logo **Z** branco oficial e instalador gráfico **Calamares**.
 - **Aplicativos Incluídos**: **Brave Browser** (repositório `.deb` oficial), **GNOME Files (Nautilus)**, **GNOME Terminal** (`zsh` + `neofetch`), **VLC**, **GNOME Software** (suporte Flatpak), **Timeshift** e **htop**.
+
+### 🖥️ Interface & Capturas de Tela
+
+#### Desktop, Efeito Hover no Dock & App `Appearance`
+![ZeravoOS Dock Hover](screenshots/gnome_dock_hover.png)
+
+#### GNOME Files (Finder) & Terminal (`zsh` + `neofetch`)
+![ZeravoOS Finder e Terminal](screenshots/gnome_terminal_open.png)
+
+#### Plymouth Boot Splash (Logo Z Branco)
+![ZeravoOS Boot Splash](screenshots/zeravos_boot_white_z.png)
+
+#### Papéis de Parede Incluídos
+
+| Cupertino Waves (Padrão) | ZeravoOS Brand | Cristo Redentor (Rio) |
+|---|---|---|
+| ![Cupertino Waves](assets/wallpapers/zeravos-cupertino.jpg) | ![ZeravoOS Brand](assets/wallpapers/zeravos-brand.jpg) | ![Cristo Redentor](assets/wallpapers/zeravos-cristo-redentor.jpg) |
+
+| Cataratas do Iguaçu | Lençóis Maranhenses | Cupertino Peaks |
+|---|---|---|
+| ![Cataratas do Iguaçu](assets/wallpapers/zeravos-cataratas-iguacu.jpg) | ![Lençóis Maranhenses](assets/wallpapers/zeravos-lencois-maranhenses.jpg) | ![Cupertino Peaks](assets/wallpapers/zeravos-peaks.jpg) |
 
 ### 🔑 Credenciais da Sessão Live
 - **Usuário**: `zeravo`
