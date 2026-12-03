@@ -6,7 +6,7 @@ on:
       release_tag:
         description: 'Release tag to attach the ISO'
         required: false
-        default: 'v2.0.0'
+        default: 'v2.1.0'
   push:
     tags:
       - 'v*'
@@ -29,7 +29,7 @@ jobs:
       - name: Install ISO build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools curl wget git
+          sudo apt-get install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools curl wget git unzip
 
       - name: Build ZeravoOS 24.04 LTS ISO
         run: sudo bash build.sh

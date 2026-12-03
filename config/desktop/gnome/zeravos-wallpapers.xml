@@ -4,31 +4,55 @@
   <wallpaper deleted="false">
     <name>ZeravoOS Cupertino Waves</name>
     <filename>/usr/share/backgrounds/zeravos/zeravos-cupertino.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/zeravos/zeravos-cupertino.jpg</filename-dark>
     <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
   </wallpaper>
   <wallpaper deleted="false">
     <name>ZeravoOS Edition</name>
     <filename>/usr/share/backgrounds/zeravos/zeravos-brand.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/zeravos/zeravos-brand.jpg</filename-dark>
     <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
   </wallpaper>
   <wallpaper deleted="false">
     <name>Cristo Redentor — Rio de Janeiro</name>
     <filename>/usr/share/backgrounds/zeravos/zeravos-cristo-redentor.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/zeravos/zeravos-cristo-redentor.jpg</filename-dark>
     <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
   </wallpaper>
   <wallpaper deleted="false">
     <name>Cataratas do Iguaçu — Brasil</name>
     <filename>/usr/share/backgrounds/zeravos/zeravos-cataratas-iguacu.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/zeravos/zeravos-cataratas-iguacu.jpg</filename-dark>
     <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
   </wallpaper>
   <wallpaper deleted="false">
     <name>Lençóis Maranhenses — Brasil</name>
     <filename>/usr/share/backgrounds/zeravos/zeravos-lencois-maranhenses.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/zeravos/zeravos-lencois-maranhenses.jpg</filename-dark>
     <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
   </wallpaper>
   <wallpaper deleted="false">
     <name>Cupertino Mountain Peaks</name>
     <filename>/usr/share/backgrounds/zeravos/zeravos-peaks.jpg</filename>
+    <filename-dark>/usr/share/backgrounds/zeravos/zeravos-peaks.jpg</filename-dark>
     <options>zoom</options>
+    <pcolor>#000000</pcolor>
+    <scolor>#000000</scolor>
+    <shade_type>solid</shade_type>
   </wallpaper>
 </wallpapers>

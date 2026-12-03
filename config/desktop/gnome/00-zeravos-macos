@@ -1,25 +1,39 @@
 [org/gnome/shell]
-enabled-extensions=['ubuntu-dock@ubuntu.com', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ubuntu-appindicators@ubuntu.com']
+enabled-extensions=['dash2dock-lite@icedman.github.com', 'compiz-alike-magic-lamp-effect@hermes83.github.com', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ubuntu-appindicators@ubuntu.com']
+disabled-extensions=['ubuntu-dock@ubuntu.com']
 favorite-apps=['org.gnome.Nautilus.desktop', 'brave-browser.desktop', 'org.gnome.Terminal.desktop', 'vlc.desktop', 'org.gnome.Software.desktop', 'zeravos-appearance.desktop', 'gnome-control-center.desktop', 'calamares.desktop']
 
 [org/gnome/shell/extensions/user-theme]
 name='WhiteSur-Dark'
 
-[org/gnome/shell/extensions/dash-to-dock]
-dock-position='BOTTOM'
-extend-height=false
-dock-fixed=true
-intellihide=false
-transparency-mode='FIXED'
-background-opacity=0.68
-dash-max-icon-size=48
-icon-size-fixed=true
-always-center-icons=true
-show-trash=true
-show-mounts=false
-show-apps-at-top=false
-custom-theme-shrink=true
-running-indicator-style='DOTS'
+[org/gnome/shell/extensions/dash2dock-lite]
+dock-location=0
+panel-mode=false
+autohide-dash=false
+animate-icons=true
+animate-icons-unmute=true
+open-app-animation=true
+lamp-app-animation=false
+animation-magnify=0.45
+animation-spread=0.80
+animation-rise=0.35
+animation-fps=0
+icon-size=0.0
+apps-icon=true
+apps-icon-front=false
+trash-icon=true
+mounted-icon=false
+icon-shadow=true
+background-color=(0.10, 0.10, 0.13, 0.72)
+running-indicator-style=1
+running-indicator-color=(1.0, 1.0, 1.0, 0.90)
+edge-distance=0.06
+
+[org/gnome/shell/extensions/ncom/github/hermes83/compiz-alike-magic-lamp-effect]
+effect='default'
+duration=380.0
+x-tiles=15.0
+y-tiles=20.0
 
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
@@ -30,6 +44,7 @@ font-name='Inter 10'
 document-font-name='Inter 10'
 monospace-font-name='JetBrains Mono 10'
 enable-hot-corners=false
+enable-animations=true
 
 [org/gnome/desktop/wm/preferences]
 button-layout='close,minimize,maximize:'

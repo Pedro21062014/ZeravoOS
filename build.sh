@@ -201,10 +201,12 @@ cp -r "$THEME_CACHE/WhiteSur-cursors/dist" "$CHROOT/usr/share/icons/WhiteSur-cur
 log "Aplicando identidade visual ZeravoOS (Wallpapers, Plymouth, Calamares, GNOME macOS Cupertino)..."
 
 # Wallpapers & Logos
-mkdir -p "$CHROOT/usr/share/backgrounds/zeravos" "$CHROOT/usr/share/pixmaps" "$CHROOT/usr/share/gnome-background-properties"
+mkdir -p "$CHROOT/usr/share/backgrounds/zeravos" "$CHROOT/usr/share/pixmaps" "$CHROOT/usr/share/gnome-background-properties" "$CHROOT/usr/share/icons/hicolor/256x256/apps"
 cp "$REPO_DIR/assets/wallpapers/"*.jpg "$CHROOT/usr/share/backgrounds/zeravos/"
 cp "$REPO_DIR/config/desktop/gnome/zeravos-wallpapers.xml" "$CHROOT/usr/share/gnome-background-properties/zeravos-wallpapers.xml"
 cp "$REPO_DIR/assets/logo/"*.png "$CHROOT/usr/share/pixmaps/"
+cp "$REPO_DIR/assets/logo/zeravos-logo.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-logo.png"
+chroot "$CHROOT" gtk-update-icon-cache -f /usr/share/icons/hicolor 2>/dev/null || true
 
 # Casper live session configuration (must be written BEFORE update-initramfs)
 cat > "$CHROOT/etc/casper.conf" << 'CASPER_EOF'
@@ -229,17 +231,47 @@ update-alternatives --set default.plymouth /usr/share/plymouth/themes/zeravos/ze
 update-initramfs -u -k all
 PLYMOUTH_EOF
 
-# Dock hover magnification & glow effect
-for t in WhiteSur-Dark WhiteSur-Light; do
-    if [ -f "$CHROOT/usr/share/themes/$t/gnome-shell/gnome-shell.css" ]; then
-        cat "$REPO_DIR/config/desktop/gnome/dock-hover.css" >> "$CHROOT/usr/share/themes/$t/gnome-shell/gnome-shell.css"
-    fi
-done
+# Install GNOME 46 Extensions: Dash2Dock Animated (macOS hover zoom) & Compiz Magic Lamp (macOS minimize genie)
+log "Instalando extensões GNOME 46 (Dash2Dock Animated + Magic Lamp Minimize)..."
+EXT_DIR="$CHROOT/usr/share/gnome-shell/extensions"
+mkdir -p "$EXT_DIR" "$THEME_CACHE/extensions"
 
-# ZeravoOS Appearance app (Layouts: macOS / Windows 11 / Ubuntu, Fonts, Themes, Dock)
+D2D_UUID="dash2dock-lite@icedman.github.com"
+LAMP_UUID="compiz-alike-magic-lamp-effect@hermes83.github.com"
+
+if [ ! -f "$THEME_CACHE/extensions/d2d.zip" ]; then
+    curl -fsSL "https://extensions.gnome.org/download-extension/${D2D_UUID}.shell-extension.zip?version_tag=71180" -o "$THEME_CACHE/extensions/d2d.zip"
+fi
+if [ ! -f "$THEME_CACHE/extensions/lamp.zip" ]; then
+    curl -fsSL "https://extensions.gnome.org/download-extension/${LAMP_UUID}.shell-extension.zip?version_tag=76122" -o "$THEME_CACHE/extensions/lamp.zip"
+fi
+
+rm -rf "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID"
+mkdir -p "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID"
+unzip -q -o "$THEME_CACHE/extensions/d2d.zip" -d "$EXT_DIR/$D2D_UUID"
+unzip -q -o "$THEME_CACHE/extensions/lamp.zip" -d "$EXT_DIR/$LAMP_UUID"
+
+# Install extension GSettings schemas globally so Appearance app & dconf can configure them
+cp "$EXT_DIR/$D2D_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
+cp "$EXT_DIR/$LAMP_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
+chroot "$CHROOT" glib-compile-schemas /usr/share/glib-2.0/schemas/
+
+# ZeravoOS Appearance app (Layouts: macOS / Windows 11 / ZeravoOS Classic, Fonts, Themes, Dock)
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.py" "$CHROOT/usr/local/bin/zeravos-appearance"
 chmod +x "$CHROOT/usr/local/bin/zeravos-appearance"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.desktop" "$CHROOT/usr/share/applications/zeravos-appearance.desktop"
+
+# Rebrand GNOME Settings "Ubuntu Desktop" panel -> "ZeravoOS Desktop"
+if [ -f "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop" ]; then
+    sed -i 's/^Name=.*/Name=ZeravoOS Desktop/' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
+    sed -i 's/^Comment=.*/Comment=Configurações do ZeravoOS Desktop/' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
+    sed -i '/^X-Ubuntu-Gettext-Domain=/d' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
+fi
+for xsf in "$CHROOT/usr/share/xsessions/ubuntu.desktop" "$CHROOT/usr/share/xsessions/ubuntu-xorg.desktop"; do
+    if [ -f "$xsf" ]; then
+        sed -i 's/^Name=.*/Name=ZeravoOS Desktop/' "$xsf"
+    fi
+done
 chroot "$CHROOT" update-desktop-database /usr/share/applications || true
 
 # Libadwaita (GTK4) & GTK3 WhiteSur-Dark theme for Nautilus, Settings, Software
@@ -299,13 +331,32 @@ cp "$REPO_DIR/config/calamares/branding/zeravos/"* "$CHROOT/etc/calamares/brandi
 cp "$REPO_DIR/assets/logo/zeravos-logo.png" "$CHROOT/etc/calamares/branding/zeravos/zeravos-logo.png"
 cp "$REPO_DIR/config/calamares/modules/"*.conf "$CHROOT/etc/calamares/modules/"
 
-# OS Branding
+# OS Branding (ZeravoOS everywhere: Settings About, neofetch, tty, lsb_release)
 cat > "$CHROOT/etc/lsb-release" << 'LSB_EOF'
 DISTRIB_ID=ZeravoOS
 DISTRIB_RELEASE=24.04
 DISTRIB_CODENAME=noble
 DISTRIB_DESCRIPTION="ZeravoOS 24.04 LTS (macOS Cupertino Edition)"
 LSB_EOF
+
+cat > "$CHROOT/usr/lib/os-release" << 'OSREL_EOF'
+PRETTY_NAME="ZeravoOS 24.04 LTS (macOS Cupertino Edition)"
+NAME="ZeravoOS"
+VERSION_ID="24.04"
+VERSION="24.04 LTS (Cupertino)"
+VERSION_CODENAME=noble
+ID=zeravos
+ID_LIKE=ubuntu debian
+HOME_URL="https://github.com/Pedro21062014/ZeravoOS"
+SUPPORT_URL="https://github.com/Pedro21062014/ZeravoOS/issues"
+BUG_REPORT_URL="https://github.com/Pedro21062014/ZeravoOS/issues"
+UBUNTU_CODENAME=noble
+LOGO=zeravos-logo
+OSREL_EOF
+ln -sf ../usr/lib/os-release "$CHROOT/etc/os-release"
+
+echo "ZeravoOS 24.04 LTS \n \l" > "$CHROOT/etc/issue"
+echo "ZeravoOS 24.04 LTS" > "$CHROOT/etc/issue.net"
 
 # Clean chroot caches before squashing
 log "Limpando caches do chroot..."

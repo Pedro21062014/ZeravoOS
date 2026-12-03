@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 ZeravoOS Appearance — Professional Desktop Customizer
-Switch between macOS, Windows 11, and Ubuntu layouts with visual previews,
-browse Brazil & Cupertino wallpapers, configure fonts, themes, and Dock behavior.
+Switch between macOS, Windows 11, and Ubuntu layouts with proper window controls,
+theme-synced Dock/Taskbar, Brazil & Cupertino wallpapers, fonts, and animations.
 """
 import os
 import shutil
@@ -11,124 +11,35 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw, Gio, Gdk, GLib
+from gi.repository import Gtk, Adw, Gio, Gdk
 
 
 def gset(schema, key, val):
     subprocess.run(["gsettings", "set", schema, key, str(val)], check=False)
 
 
-def draw_rounded_rect(cr, x, y, w, h, r):
-    cr.new_sub_path()
-    cr.arc(x + w - r, y + r, r, -1.5708, 0)
-    cr.arc(x + w - r, y + h - r, r, 0, 1.5708)
-    cr.arc(x + r, y + h - r, r, 1.5708, 3.1416)
-    cr.arc(x + r, y + r, r, 3.1416, 4.7124)
-    cr.close_path()
-
-
-def make_layout_preview(layout_id):
-    area = Gtk.DrawingArea()
-    area.set_content_width(176)
-    area.set_content_height(106)
-
-    def on_draw(drawing_area, cr, w, h):
-        # Desktop gradient background
-        draw_rounded_rect(cr, 2, 2, w - 4, h - 4, 10)
-        cr.clip()
-        cr.set_source_rgb(0.11, 0.16, 0.28)
-        cr.paint()
-
-        # Subtle accent wave
-        cr.set_source_rgba(0.24, 0.56, 0.96, 0.35)
-        cr.arc(w * 0.75, h * 0.35, 54, 0, 6.283)
-        cr.fill()
-        cr.set_source_rgba(0.65, 0.36, 0.88, 0.28)
-        cr.arc(w * 0.30, h * 0.65, 48, 0, 6.283)
-        cr.fill()
-
-        if layout_id == "macos":
-            # Top bar
-            cr.set_source_rgba(0.08, 0.08, 0.10, 0.85)
-            cr.rectangle(0, 0, w, 12)
-            cr.fill()
-            # Window
-            draw_rounded_rect(cr, 32, 22, 112, 56, 6)
-            cr.set_source_rgba(0.16, 0.16, 0.19, 0.96)
-            cr.fill()
-            # Left traffic lights
-            for i, col in enumerate([(1.0, 0.37, 0.34), (1.0, 0.74, 0.18), (0.15, 0.79, 0.25)]):
-                cr.set_source_rgb(*col)
-                cr.arc(42 + i * 8, 30, 2.5, 0, 6.283)
-                cr.fill()
-            # Floating bottom dock
-            draw_rounded_rect(cr, 36, h - 20, w - 72, 14, 6)
-            cr.set_source_rgba(0.10, 0.10, 0.14, 0.88)
-            cr.fill()
-            for i in range(5):
-                draw_rounded_rect(cr, 45 + i * 18, h - 17, 10, 8, 2.5)
-                cr.set_source_rgba(0.35 + i * 0.12, 0.65, 0.98, 0.95)
-                cr.fill()
-
-        elif layout_id == "windows":
-            # Window
-            draw_rounded_rect(cr, 28, 16, 120, 64, 6)
-            cr.set_source_rgba(0.16, 0.16, 0.19, 0.96)
-            cr.fill()
-            # Right window buttons
-            for i in range(3):
-                cr.set_source_rgba(0.85, 0.85, 0.90, 0.8)
-                cr.arc(124 + i * 8, 24, 2.2, 0, 6.283)
-                cr.fill()
-            # Full bottom taskbar
-            cr.set_source_rgba(0.09, 0.10, 0.13, 0.92)
-            cr.rectangle(0, h - 16, w, 16)
-            cr.fill()
-            for i in range(5):
-                draw_rounded_rect(cr, 48 + i * 16, h - 13, 10, 10, 2)
-                cr.set_source_rgba(0.20, 0.65, 1.0, 0.95)
-                cr.fill()
-
-        elif layout_id == "ubuntu":
-            # Top bar
-            cr.set_source_rgba(0.08, 0.08, 0.10, 0.9)
-            cr.rectangle(0, 0, w, 12)
-            cr.fill()
-            # Left full dock
-            cr.set_source_rgba(0.10, 0.10, 0.13, 0.88)
-            cr.rectangle(0, 12, 18, h - 12)
-            cr.fill()
-            for i in range(4):
-                draw_rounded_rect(cr, 4, 18 + i * 16, 10, 10, 2.5)
-                cr.set_source_rgba(0.92, 0.45, 0.25, 0.95)
-                cr.fill()
-            # Window
-            draw_rounded_rect(cr, 34, 22, 118, 62, 6)
-            cr.set_source_rgba(0.16, 0.16, 0.19, 0.96)
-            cr.fill()
-            for i in range(3):
-                cr.set_source_rgba(0.85, 0.85, 0.90, 0.8)
-                cr.arc(128 + i * 8, 30, 2.2, 0, 6.283)
-                cr.fill()
-
-    area.set_draw_func(on_draw)
-    return area
+def gget(schema, key):
+    res = subprocess.run(
+        ["gsettings", "get", schema, key],
+        capture_output=True, text=True, check=False
+    )
+    return res.stdout.strip().strip("'")
 
 
 CSS = """
 .layout-card {
     border-radius: 14px;
-    padding: 10px;
+    padding: 16px 14px;
     border: 2px solid alpha(@borders, 0.45);
-    background-color: alpha(@card_bg_color, 0.75);
-    transition: all 150ms ease;
+    background-color: alpha(@card_bg_color, 0.78);
+    transition: all 140ms ease;
 }
 .layout-card:hover {
-    border-color: alpha(#3584e4, 0.7);
+    border-color: alpha(#3584e4, 0.75);
 }
 .layout-card.active-card {
     border: 2px solid #3584e4;
-    background-color: alpha(#3584e4, 0.12);
+    background-color: alpha(#3584e4, 0.14);
 }
 .wp-card {
     border-radius: 12px;
@@ -149,7 +60,7 @@ CSS = """
 class AppearanceWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Appearance")
-        self.set_default_size(780, 620)
+        self.set_default_size(760, 600)
 
         provider = Gtk.CssProvider()
         provider.load_from_string(CSS)
@@ -171,81 +82,86 @@ class AppearanceWindow(Adw.ApplicationWindow):
         toolbar_view.add_top_bar(header)
         toolbar_view.set_content(stack)
 
-        # =========================================================
-        # TAB 1: LAYOUTS & TEMA
-        # =========================================================
-        layouts_page = self._build_layouts_page()
-        p1 = stack.add_titled(layouts_page, "layouts", "Layouts & Tema")
+        p1 = stack.add_titled(self._build_layouts_page(), "layouts", "Layouts & Tema")
         p1.set_icon_name("view-grid-symbolic")
 
-        # =========================================================
-        # TAB 2: WALLPAPERS
-        # =========================================================
-        wp_page = self._build_wallpapers_page()
-        p2 = stack.add_titled(wp_page, "wallpapers", "Wallpapers")
+        p2 = stack.add_titled(self._build_wallpapers_page(), "wallpapers", "Wallpapers")
         p2.set_icon_name("preferences-desktop-wallpaper-symbolic")
 
-        # =========================================================
-        # TAB 3: FONTES & DOCK
-        # =========================================================
-        fonts_page = self._build_fonts_dock_page()
-        p3 = stack.add_titled(fonts_page, "fonts", "Fontes & Dock")
+        p3 = stack.add_titled(self._build_fonts_dock_page(), "fonts", "Fontes & Dock")
         p3.set_icon_name("preferences-desktop-font-symbolic")
 
     def _toast(self, msg):
         self.toast_overlay.add_toast(Adw.Toast.new(msg))
 
+    def _sync_dock_theme(self, mode=None):
+        """Keep the Dock / bottom taskbar color synced with the active system theme."""
+        if mode is None:
+            scheme = gget("org.gnome.desktop.interface", "color-scheme")
+            mode = "dark" if "dark" in scheme else "light"
+        d2d = "org.gnome.shell.extensions.dash2dock-lite"
+        if mode == "dark":
+            gset(d2d, "background-color", "(0.10, 0.10, 0.13, 0.72)")
+            gset(d2d, "running-indicator-color", "(1.0, 1.0, 1.0, 0.90)")
+        else:
+            gset(d2d, "background-color", "(0.95, 0.95, 0.97, 0.78)")
+            gset(d2d, "running-indicator-color", "(0.12, 0.12, 0.15, 0.90)")
+
     def _build_layouts_page(self):
         scroll = Gtk.ScrolledWindow()
-        clamp = Adw.Clamp(maximum_size=700, margin_top=22, margin_bottom=24, margin_start=18, margin_end=18)
+        clamp = Adw.Clamp(maximum_size=680, margin_top=22, margin_bottom=24, margin_start=18, margin_end=18)
         scroll.set_child(clamp)
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22)
         clamp.set_child(root)
 
-        lbl = Gtk.Label(label="Escolha o Layout do Sistema", xalign=0)
+        lbl = Gtk.Label(label="Layout do Sistema", xalign=0)
         lbl.add_css_class("title-3")
         root.append(lbl)
 
         self.layout_buttons = {}
-        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14, homogeneous=True)
+        grid = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, homogeneous=True)
         root.append(grid)
 
-        for title, subtitle, lid in [
-            ("macOS Cupertino", "Dock flutuante • Botões à esquerda", "macos"),
-            ("Windows 11", "Barra inferior • Botões à direita", "windows"),
-            ("Ubuntu Classic", "Dock lateral • Botões à direita", "ubuntu"),
-        ]:
+        layouts = [
+            ("macOS Cupertino", "Dock flutuante animado\nBotões à esquerda", "macos", "computer-symbolic"),
+            ("Windows 11", "Barra inferior completa\nBotões à direita", "windows", "view-app-grid-symbolic"),
+            ("ZeravoOS Classic", "Dock lateral esquerda\nBotões à direita", "ubuntu", "sidebar-show-symbolic"),
+        ]
+
+        for title, subtitle, lid, icon_name in layouts:
             btn = Gtk.Button()
             btn.add_css_class("flat")
             btn.add_css_class("layout-card")
             if lid == "macos":
                 btn.add_css_class("active-card")
 
-            vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-            vbox.append(make_layout_preview(lid))
+            vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, halign=Gtk.Align.CENTER)
+            ico = Gtk.Image.new_from_icon_name(icon_name)
+            ico.set_pixel_size(32)
+            vbox.append(ico)
+
             t = Gtk.Label(label=title)
             t.add_css_class("heading")
-            s = Gtk.Label(label=subtitle)
+            s = Gtk.Label(label=subtitle, justify=Gtk.Justification.CENTER)
             s.add_css_class("caption")
             s.add_css_class("dim-label")
             vbox.append(t)
             vbox.append(s)
+
             btn.set_child(vbox)
             btn.connect("clicked", lambda _b, l=lid, n=title: self.apply_layout(l, n))
             self.layout_buttons[lid] = btn
             grid.append(btn)
 
-        # Color Mode Group
         mode_group = Adw.PreferencesGroup(
-            title="Estilo de Cor (Tema Global)",
-            description="Alterna GTK3, Libadwaita GTK4, ícones e painel entre Claro e Escuro"
+            title="Tema do Sistema",
+            description="Janelas, barra superior, Dock e barra inferior acompanham automaticamente o tema"
         )
         root.append(mode_group)
 
-        mode_row = Adw.ActionRow(title="Aparência das Janelas")
-        mode_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        mode_box.set_valign(Gtk.Align.CENTER)
+        mode_row = Adw.ActionRow(title="Estilo de Cor")
+        mode_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, valign=Gtk.Align.CENTER)
 
         btn_dark = Gtk.Button(label="Modo Escuro (Dark)")
         btn_dark.add_css_class("pill")
@@ -366,34 +282,30 @@ class AppearanceWindow(Adw.ApplicationWindow):
         font_group.add(scale_row)
 
         dock_group = Adw.PreferencesGroup(
-            title="Dock & Efeitos Visuais",
-            description="Tamanho dos ícones, opacidade e animações do sistema"
+            title="Dock & Animações macOS",
+            description="Ampliação parabólica ao passar o mouse, efeito Magic Lamp ao minimizar e Lixeira"
         )
         root.append(dock_group)
 
-        size_row = Adw.ActionRow(title="Tamanho dos Ícones do Dock")
-        size_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 32, 64, 4)
-        size_scale.set_size_request(210, -1)
-        size_scale.set_value(48)
-        size_scale.set_draw_value(True)
-        size_scale.connect("value-changed", lambda s: gset(
-            "org.gnome.shell.extensions.dash-to-dock", "dash-max-icon-size", int(s.get_value())
+        mag_row = Adw.ActionRow(title="Ampliação do Dock ao passar o mouse")
+        mag_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.0, 0.8, 0.05)
+        mag_scale.set_size_request(210, -1)
+        mag_scale.set_value(0.45)
+        mag_scale.set_draw_value(True)
+        mag_scale.connect("value-changed", lambda s: gset(
+            "org.gnome.shell.extensions.dash2dock-lite", "animation-magnify", round(s.get_value(), 2)
         ))
-        size_row.add_suffix(size_scale)
-        dock_group.add(size_row)
+        mag_row.add_suffix(mag_scale)
+        dock_group.add(mag_row)
 
-        op_row = Adw.ActionRow(title="Opacidade do Dock")
-        op_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.2, 1.0, 0.05)
-        op_scale.set_size_request(210, -1)
-        op_scale.set_value(0.68)
-        op_scale.set_draw_value(True)
-        op_scale.connect("value-changed", lambda s: gset(
-            "org.gnome.shell.extensions.dash-to-dock", "background-opacity", round(s.get_value(), 2)
+        hover_row = Adw.SwitchRow(title="Animação estilo macOS no Dock (Zoom + Elevação)")
+        hover_row.set_active(True)
+        hover_row.connect("notify::active", lambda r, _p: gset(
+            "org.gnome.shell.extensions.dash2dock-lite", "animate-icons", "true" if r.get_active() else "false"
         ))
-        op_row.add_suffix(op_scale)
-        dock_group.add(op_row)
+        dock_group.add(hover_row)
 
-        anim_row = Adw.SwitchRow(title="Animações & Efeitos de Janela")
+        anim_row = Adw.SwitchRow(title="Animações de Janela (Magic Lamp ao minimizar)")
         anim_row.set_active(True)
         anim_row.connect("notify::active", lambda r, _p: gset(
             "org.gnome.desktop.interface", "enable-animations", "true" if r.get_active() else "false"
@@ -403,15 +315,16 @@ class AppearanceWindow(Adw.ApplicationWindow):
         trash_row = Adw.SwitchRow(title="Mostrar Lixeira no Dock")
         trash_row.set_active(True)
         trash_row.connect("notify::active", lambda r, _p: gset(
-            "org.gnome.shell.extensions.dash-to-dock", "show-trash", "true" if r.get_active() else "false"
+            "org.gnome.shell.extensions.dash2dock-lite", "trash-icon", "true" if r.get_active() else "false"
         ))
         dock_group.add(trash_row)
 
         return scroll
 
     def apply_layout(self, layout, label):
-        d2d = "org.gnome.shell.extensions.dash-to-dock"
+        d2d = "org.gnome.shell.extensions.dash2dock-lite"
         wm = "org.gnome.desktop.wm.preferences"
+
         for lid, btn in self.layout_buttons.items():
             if lid == layout:
                 btn.add_css_class("active-card")
@@ -419,29 +332,29 @@ class AppearanceWindow(Adw.ApplicationWindow):
                 btn.remove_css_class("active-card")
 
         if layout == "macos":
-            gset(d2d, "dock-position", "BOTTOM")
-            gset(d2d, "extend-height", "false")
-            gset(d2d, "force-straight-corner", "false")
-            gset(d2d, "show-apps-at-top", "false")
-            gset(d2d, "always-center-icons", "true")
-            gset(d2d, "background-opacity", "0.68")
+            gset(d2d, "dock-location", "0")
+            gset(d2d, "panel-mode", "false")
+            gset(d2d, "apps-icon-front", "false")
+            gset(d2d, "animate-icons", "true")
+            gset(d2d, "animation-magnify", "0.45")
+            gset(d2d, "animation-rise", "0.35")
             gset(wm, "button-layout", "close,minimize,maximize:")
         elif layout == "windows":
-            gset(d2d, "dock-position", "BOTTOM")
-            gset(d2d, "extend-height", "true")
-            gset(d2d, "force-straight-corner", "true")
-            gset(d2d, "show-apps-at-top", "true")
-            gset(d2d, "always-center-icons", "true")
-            gset(d2d, "background-opacity", "0.88")
+            gset(d2d, "dock-location", "0")
+            gset(d2d, "panel-mode", "true")
+            gset(d2d, "apps-icon-front", "true")
+            gset(d2d, "animate-icons", "true")
+            gset(d2d, "animation-magnify", "0.20")
+            gset(d2d, "animation-rise", "0.10")
             gset(wm, "button-layout", ":minimize,maximize,close")
         elif layout == "ubuntu":
-            gset(d2d, "dock-position", "LEFT")
-            gset(d2d, "extend-height", "true")
-            gset(d2d, "force-straight-corner", "true")
-            gset(d2d, "show-apps-at-top", "false")
-            gset(d2d, "always-center-icons", "false")
-            gset(d2d, "background-opacity", "0.78")
+            gset(d2d, "dock-location", "1")
+            gset(d2d, "panel-mode", "true")
+            gset(d2d, "apps-icon-front", "false")
+            gset(d2d, "animate-icons", "false")
             gset(wm, "button-layout", ":minimize,maximize,close")
+
+        self._sync_dock_theme()
         self._toast(f"Layout aplicado: {label}")
 
     def apply_theme(self, mode):
@@ -452,6 +365,8 @@ class AppearanceWindow(Adw.ApplicationWindow):
         gset("org.gnome.desktop.interface", "gtk-theme", theme)
         gset("org.gnome.desktop.interface", "icon-theme", icons)
         gset("org.gnome.shell.extensions.user-theme", "name", theme)
+        self._sync_dock_theme(mode)
+
         src_gtk4 = f"/usr/share/themes/{theme}/gtk-4.0"
         dst_gtk4 = os.path.expanduser("~/.config/gtk-4.0")
         if os.path.isdir(src_gtk4):
