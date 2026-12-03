@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=ZeravoOS Clipboard Daemon
+Exec=/usr/local/bin/zeravos-clipboard --daemon
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

@@ -195,6 +195,35 @@ class AppearanceWindow(Adw.ApplicationWindow):
         mode_row.add_suffix(mode_box)
         mode_group.add(mode_row)
 
+        shortcuts_group = Adw.PreferencesGroup(
+            title="Atalhos de Teclado",
+            description="Alterne entre atalhos do Windows (Win+V, Win+E, Win+D, Win+Shift+S), macOS ou Linux — juntos ou separados do layout"
+        )
+        root.append(shortcuts_group)
+
+        self.sync_shortcuts_row = Adw.SwitchRow(
+            title="Acompanhar o Layout automaticamente",
+            subtitle="Ao trocar o visual acima, aplica os atalhos correspondentes (desative para misturar)"
+        )
+        self.sync_shortcuts_row.set_active(True)
+        shortcuts_group.add(self.sync_shortcuts_row)
+
+        sc_row = Adw.ActionRow(
+            title="Perfil de Atalhos Ativo",
+            subtitle="Win+V (Windows) ou Super+Shift+V (macOS/Linux) abre o Histórico de Cópias"
+        )
+        sc_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, valign=Gtk.Align.CENTER)
+        self.shortcut_buttons = {}
+        for pid, plbl in [("windows", "Windows"), ("macos", "macOS"), ("linux", "Linux")]:
+            b = Gtk.Button(label=plbl)
+            b.add_css_class("pill")
+            b.connect("clicked", lambda _b, p=pid, n=plbl: self.apply_shortcuts(p, n, manual=True))
+            self.shortcut_buttons[pid] = b
+            sc_box.append(b)
+        sc_row.add_suffix(sc_box)
+        shortcuts_group.add(sc_row)
+        self._refresh_shortcut_buttons()
+
         return scroll
 
     def _build_wallpapers_page(self):
@@ -421,7 +450,36 @@ class AppearanceWindow(Adw.ApplicationWindow):
             gset(wm, "button-layout", ":minimize,maximize,close")
 
         self._sync_dock_theme()
+        if hasattr(self, "sync_shortcuts_row") and self.sync_shortcuts_row.get_active():
+            sc_map = {"windows": ("windows", "Windows"), "macos": ("macos", "macOS"), "ubuntu": ("linux", "Linux")}
+            sp, sn = sc_map.get(layout, ("macos", "macOS"))
+            self.apply_shortcuts(sp, sn, manual=False)
         self._toast(f"Layout aplicado: {label}")
+
+    def _refresh_shortcut_buttons(self):
+        if not hasattr(self, "shortcut_buttons"):
+            return
+        cur = "macos"
+        pfile = os.path.expanduser("~/.config/zeravos-shortcut-profile")
+        if os.path.exists(pfile):
+            try:
+                cur = open(pfile, encoding="utf-8").read().strip().lower()
+            except Exception:
+                pass
+        for pid, btn in self.shortcut_buttons.items():
+            if pid == cur:
+                btn.add_css_class("suggested-action")
+            else:
+                btn.remove_css_class("suggested-action")
+
+    def apply_shortcuts(self, profile, label, manual=True):
+        if shutil.which("zeravos-shortcuts"):
+            subprocess.run(["zeravos-shortcuts", profile], check=False)
+        else:
+            subprocess.run(["/usr/local/bin/zeravos-shortcuts", profile], check=False)
+        self._refresh_shortcut_buttons()
+        if manual:
+            self._toast(f"Atalhos aplicados: {label}")
 
     def apply_theme(self, mode):
         theme = "WhiteSur-Dark" if mode == "dark" else "WhiteSur-Light"

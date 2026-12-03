@@ -164,6 +164,9 @@ apt-get install -y --no-install-recommends \
     flatpak \
     htop \
     neofetch \
+    xclip \
+    xdotool \
+    libnotify-bin \
     zsh \
     git \
     nano \
@@ -326,15 +329,18 @@ chmod +x "$CHROOT/usr/local/bin/zeravos-appearance"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.desktop" "$CHROOT/usr/share/applications/zeravos-appearance.desktop"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance-handler.desktop" "$CHROOT/usr/share/applications/zeravos-appearance-handler.desktop"
 
-# GNOME Settings Appearance & Apps panel overlays
-mkdir -p "$CHROOT/usr/share/zeravos/gcc-overlay/background" "$CHROOT/usr/share/zeravos/gcc-overlay/applications" "$CHROOT/etc/environment.d" "$CHROOT/etc/skel/.config"
+# GNOME Settings Appearance, Apps & Keyboard panel overlays
+mkdir -p "$CHROOT/usr/share/zeravos/gcc-overlay/background" "$CHROOT/usr/share/zeravos/gcc-overlay/applications" "$CHROOT/usr/share/zeravos/gcc-overlay/keyboard" "$CHROOT/etc/environment.d" "$CHROOT/etc/skel/.config" "$CHROOT/etc/xdg/autostart"
 cp "$REPO_DIR/config/desktop/gnome/gcc-overlay/background/cc-background-panel.ui" \
     "$CHROOT/usr/share/zeravos/gcc-overlay/background/cc-background-panel.ui"
 cp "$REPO_DIR/config/desktop/gnome/gcc-overlay/applications/cc-applications-panel.ui" \
     "$CHROOT/usr/share/zeravos/gcc-overlay/applications/cc-applications-panel.ui"
+cp "$REPO_DIR/config/desktop/gnome/gcc-overlay/keyboard/cc-keyboard-panel.ui" \
+    "$CHROOT/usr/share/zeravos/gcc-overlay/keyboard/cc-keyboard-panel.ui"
 chmod 0644 "$CHROOT/usr/share/zeravos/gcc-overlay/background/cc-background-panel.ui" \
-    "$CHROOT/usr/share/zeravos/gcc-overlay/applications/cc-applications-panel.ui"
-GCC_OVERLAY_VAL="/org/gnome/control-center/background=/usr/share/zeravos/gcc-overlay/background:/org/gnome/control-center/applications=/usr/share/zeravos/gcc-overlay/applications"
+    "$CHROOT/usr/share/zeravos/gcc-overlay/applications/cc-applications-panel.ui" \
+    "$CHROOT/usr/share/zeravos/gcc-overlay/keyboard/cc-keyboard-panel.ui"
+GCC_OVERLAY_VAL="/org/gnome/control-center/background=/usr/share/zeravos/gcc-overlay/background:/org/gnome/control-center/applications=/usr/share/zeravos/gcc-overlay/applications:/org/gnome/control-center/keyboard=/usr/share/zeravos/gcc-overlay/keyboard"
 cat > "$CHROOT/etc/environment.d/90-zeravos-gcc.conf" << GCC_ENV_EOF
 G_RESOURCE_OVERLAYS=$GCC_OVERLAY_VAL
 GCC_ENV_EOF
@@ -344,7 +350,19 @@ cat > "$CHROOT/etc/skel/.config/mimeapps.list" << 'MIME_EOF'
 [Default Applications]
 x-scheme-handler/zeravos-appearance=zeravos-appearance-handler.desktop
 x-scheme-handler/zeravos-app-manager=zeravos-app-manager-handler.desktop
+x-scheme-handler/zeravos-shortcuts=zeravos-shortcuts-handler.desktop
 MIME_EOF
+
+# ZeravoOS Clipboard History (Text & Images) + Autostart Daemon
+cp "$REPO_DIR/config/desktop/clipboard/zeravos-clipboard.py" "$CHROOT/usr/local/bin/zeravos-clipboard"
+chmod +x "$CHROOT/usr/local/bin/zeravos-clipboard"
+cp "$REPO_DIR/config/desktop/clipboard/zeravos-clipboard.desktop" "$CHROOT/usr/share/applications/zeravos-clipboard.desktop"
+cp "$REPO_DIR/config/desktop/clipboard/zeravos-clipboard-daemon.desktop" "$CHROOT/etc/xdg/autostart/zeravos-clipboard-daemon.desktop"
+
+# ZeravoOS Keyboard Shortcuts Manager (Windows / macOS / Linux profiles)
+cp "$REPO_DIR/config/desktop/shortcuts/zeravos-shortcuts.py" "$CHROOT/usr/local/bin/zeravos-shortcuts"
+chmod +x "$CHROOT/usr/local/bin/zeravos-shortcuts"
+cp "$REPO_DIR/config/desktop/shortcuts/zeravos-shortcuts-handler.desktop" "$CHROOT/usr/share/applications/zeravos-shortcuts-handler.desktop"
 
 # ZeravoOS App Updater & System Updater
 cp "$REPO_DIR/config/desktop/updater/zeravos-app-updater.py" "$CHROOT/usr/local/bin/zeravos-app-updater"

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=ZeravoOS Shortcuts URI Handler
+Exec=/usr/local/bin/zeravos-shortcuts %u
+Type=Application
+NoDisplay=true
+MimeType=x-scheme-handler/zeravos-shortcuts;

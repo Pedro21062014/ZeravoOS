@@ -72,3 +72,11 @@ picture-options='zoom'
 
 [org/gnome/desktop/screensaver]
 picture-uri='file:///usr/share/backgrounds/zeravos/zeravos-cupertino.jpg'
+
+[org/gnome/settings-daemon/plugins/media-keys]
+custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/zeravos-clipboard/']
+
+[org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/zeravos-clipboard]
+name='ZeravoOS Clipboard History'
+command='/usr/local/bin/zeravos-clipboard --popup'
+binding='<Shift><Super>v'

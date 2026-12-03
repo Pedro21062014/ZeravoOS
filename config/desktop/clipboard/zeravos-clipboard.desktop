@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=Clipboard History
+Name[pt_BR]=Histórico da Área de Transferência
+Comment=Ver e colar textos e imagens copiados recentemente
+Exec=/usr/local/bin/zeravos-clipboard --popup
+Icon=edit-paste
+Terminal=false
+Type=Application
+Categories=Utility;GTK;
+StartupNotify=false
+StartupWMClass=org.zeravos.Clipboard
