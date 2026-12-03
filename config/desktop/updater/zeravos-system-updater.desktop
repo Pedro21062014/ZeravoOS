@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=ZeravoOS System Update
+Name[pt_BR]=Atualização do Sistema ZeravoOS
+Comment=Buscar atualizações do sistema ZeravoOS, baixar e reiniciar
+Exec=/usr/local/bin/zeravos-system-updater
+Icon=software-update-available
+Terminal=false
+Type=Application
+Categories=System;Settings;GTK;
+StartupNotify=true
+StartupWMClass=org.zeravos.SystemUpdater

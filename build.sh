@@ -252,6 +252,29 @@ mkdir -p "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID"
 unzip -q -o "$THEME_CACHE/extensions/d2d.zip" -d "$EXT_DIR/$D2D_UUID"
 unzip -q -o "$THEME_CACHE/extensions/lamp.zip" -d "$EXT_DIR/$LAMP_UUID"
 
+# Keep left/right vertical dock below the GNOME top bar so the Workspace switcher is never covered
+python3 - "$EXT_DIR/$D2D_UUID/dock.js" << 'D2D_PATCH_EOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+old = """      let m = this.getMonitor();
+      if (!m) {
+        return false;
+      }"""
+new = """      let m = this.getMonitor();
+      if (!m) {
+        return false;
+      }
+      if (this.isVertical() && Main.layoutManager.panelBox && Main.layoutManager.panelBox.visible) {
+        let topOffset = Main.layoutManager.panelBox.height || 0;
+        if (topOffset > 0 && m === Main.layoutManager.primaryMonitor) {
+          m = { x: m.x, y: m.y + topOffset, width: m.width, height: m.height - topOffset, geometry_scale: m.geometry_scale, inFullscreen: m.inFullscreen };
+        }
+      }"""
+assert old in s, "anchor not found in dock.js"
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+D2D_PATCH_EOF
+
 # Install extension GSettings schemas globally so Appearance app & dconf can configure them
 cp "$EXT_DIR/$D2D_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 cp "$EXT_DIR/$LAMP_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
@@ -275,6 +298,15 @@ chmod -R a+rX "$EXT_DIR/zeravos-desktop@zeravos.org"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.py" "$CHROOT/usr/local/bin/zeravos-appearance"
 chmod +x "$CHROOT/usr/local/bin/zeravos-appearance"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.desktop" "$CHROOT/usr/share/applications/zeravos-appearance.desktop"
+
+# ZeravoOS App Updater & System Updater
+cp "$REPO_DIR/config/desktop/updater/zeravos-app-updater.py" "$CHROOT/usr/local/bin/zeravos-app-updater"
+chmod +x "$CHROOT/usr/local/bin/zeravos-app-updater"
+cp "$REPO_DIR/config/desktop/updater/zeravos-app-updater.desktop" "$CHROOT/usr/share/applications/zeravos-app-updater.desktop"
+
+cp "$REPO_DIR/config/desktop/updater/zeravos-system-updater.py" "$CHROOT/usr/local/bin/zeravos-system-updater"
+chmod +x "$CHROOT/usr/local/bin/zeravos-system-updater"
+cp "$REPO_DIR/config/desktop/updater/zeravos-system-updater.desktop" "$CHROOT/usr/share/applications/zeravos-system-updater.desktop"
 
 # File Explorer (Nautilus): real explorer/folder icon instead of WhiteSur's macOS Finder face.
 # /usr/local/share/applications has priority over /usr/share/applications and survives nautilus upgrades.

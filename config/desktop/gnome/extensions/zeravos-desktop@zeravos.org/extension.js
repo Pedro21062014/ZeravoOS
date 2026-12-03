@@ -26,9 +26,12 @@ export default class ZeravoDesktopExtension extends Extension {
         this._hoverTimer = 0;
         this._hideTimer = 0;
         this._geomTimer = 0;
+        this._peekTimer = 0;
         this._hoveredItem = null;
         this._previewBox = null;
         this._previewAppId = null;
+        this._peekClone = null;
+        this._dimmedActors = [];
 
         if (Main.layoutManager._startingUp) {
             this._realHasOverview = Main.sessionMode.hasOverview;
@@ -460,6 +463,24 @@ export default class ZeravoDesktopExtension extends Extension {
 
                 cardInner.add_child(thumbWrap);
                 cardBtn.set_child(cardInner);
+                cardBtn.connect('enter-event', () => {
+                    if (this._peekTimer) {
+                        GLib.source_remove(this._peekTimer);
+                        this._peekTimer = 0;
+                    }
+                    this._peekTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 160, () => {
+                        this._peekTimer = 0;
+                        this._startPeek(win);
+                        return GLib.SOURCE_REMOVE;
+                    });
+                });
+                cardBtn.connect('leave-event', () => {
+                    if (this._peekTimer) {
+                        GLib.source_remove(this._peekTimer);
+                        this._peekTimer = 0;
+                    }
+                    this._stopPeek();
+                });
                 cardBtn.connect('clicked', () => {
                     this._hidePreviewImmediate();
                     Main.activateWindow(win);
@@ -505,7 +526,65 @@ export default class ZeravoDesktopExtension extends Extension {
         }
     }
 
+    _startPeek(win) {
+        this._stopPeek();
+        try {
+            const targetActor = win.get_compositor_private();
+            if (!targetActor)
+                return;
+
+            this._dimmedActors = [];
+            for (const actor of global.get_window_actors()) {
+                if (!actor || actor === targetActor)
+                    continue;
+                if (actor.visible && actor.opacity > 0) {
+                    this._dimmedActors.push([actor, actor.opacity]);
+                    actor.opacity = 32;
+                }
+            }
+
+            const rect = win.get_frame_rect();
+            this._peekClone = new Clutter.Clone({
+                source: targetActor,
+                x: targetActor.visible ? targetActor.x : rect.x,
+                y: targetActor.visible ? targetActor.y : rect.y,
+                width: targetActor.width || rect.width,
+                height: targetActor.height || rect.height,
+                reactive: false,
+            });
+            Main.uiGroup.add_child(this._peekClone);
+            if (this._previewBox && this._previewBox.visible) {
+                Main.uiGroup.set_child_above_sibling(this._previewBox, this._peekClone);
+            }
+        } catch (_e) {
+            this._stopPeek();
+        }
+    }
+
+    _stopPeek() {
+        if (this._peekClone) {
+            try {
+                Main.uiGroup.remove_child(this._peekClone);
+                this._peekClone.destroy();
+            } catch (_e) {}
+            this._peekClone = null;
+        }
+        if (this._dimmedActors && this._dimmedActors.length) {
+            for (const [actor, prevOpacity] of this._dimmedActors) {
+                try {
+                    actor.opacity = prevOpacity;
+                } catch (_e) {}
+            }
+            this._dimmedActors = [];
+        }
+    }
+
     _hidePreviewImmediate() {
+        if (this._peekTimer) {
+            GLib.source_remove(this._peekTimer);
+            this._peekTimer = 0;
+        }
+        this._stopPeek();
         if (this._previewBox) {
             try {
                 Main.uiGroup.remove_child(this._previewBox);
