@@ -376,6 +376,60 @@ for xsf in "$CHROOT/usr/share/xsessions/ubuntu.desktop" "$CHROOT/usr/share/xsess
 done
 chroot "$CHROOT" update-desktop-database /usr/share/applications || true
 
+# Ensure GtkLinkButton pills in GNOME Settings (Desinstalar & Abrir Appearance) look like native theme buttons
+for wt in WhiteSur-Dark WhiteSur-Light; do
+    for cssf in "$CHROOT/usr/share/themes/$wt/gtk-4.0/gtk.css" "$CHROOT/usr/share/themes/$wt/gtk-4.0/gtk-dark.css"; do
+        if [ -f "$cssf" ] && ! grep -q "zeravos-link-pill" "$cssf"; then
+            cat >> "$cssf" << 'ZCSS_EOF'
+
+/* zeravos-link-pill */
+button.link.pill.destructive-action,
+button.link.destructive-action {
+    background-color: #e01b24;
+    background-image: none;
+    color: #ffffff;
+    border: none;
+    border-radius: 9999px;
+    padding: 8px 20px;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 2px 6px rgba(224, 27, 36, 0.35);
+}
+button.link.pill.destructive-action:hover,
+button.link.destructive-action:hover {
+    background-color: #f66151;
+}
+button.link.pill.destructive-action label,
+button.link.destructive-action label {
+    color: #ffffff;
+    text-decoration: none;
+}
+button.link.pill.suggested-action,
+button.link.suggested-action {
+    background-color: #0a84ff;
+    background-image: none;
+    color: #ffffff;
+    border: none;
+    border-radius: 9999px;
+    padding: 8px 20px;
+    font-weight: 600;
+    text-decoration: none;
+    box-shadow: 0 2px 6px rgba(10, 132, 255, 0.35);
+}
+button.link.pill.suggested-action:hover,
+button.link.suggested-action:hover {
+    background-color: #2593ff;
+}
+button.link.pill.suggested-action label,
+button.link.suggested-action label {
+    color: #ffffff;
+    text-decoration: none;
+}
+ZCSS_EOF
+        fi
+    done
+done
+
 # Libadwaita (GTK4) & GTK3 WhiteSur-Dark theme for Nautilus, Settings, Software
 mkdir -p "$CHROOT/etc/skel/.config/gtk-4.0" "$CHROOT/etc/skel/.config/gtk-3.0"
 cp -r "$CHROOT/usr/share/themes/WhiteSur-Dark/gtk-4.0/"* "$CHROOT/etc/skel/.config/gtk-4.0/"

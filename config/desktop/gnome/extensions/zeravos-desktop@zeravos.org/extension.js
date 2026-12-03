@@ -440,18 +440,13 @@ export default class ZeravoDesktopExtension extends Extension {
             const shownWins = wins.slice(0, 4);
             for (const win of shownWins) {
                 const actor = win.get_compositor_private();
-                const cardBtn = new St.Button({
-                    reactive: true,
-                    can_focus: true,
-                    style: `${cardBg} border-radius: 10px; padding: 8px;`,
-                });
-
-                const cardInner = new St.BoxLayout({
+                const card = new St.BoxLayout({
                     vertical: true,
-                    style: 'spacing: 6px;',
+                    reactive: true,
+                    style: `${cardBg} border-radius: 10px; padding: 8px; spacing: 6px;`,
                 });
 
-                // Header row: title + close button
+                // Header row: title + close button (NOT nested inside another St.Button)
                 const headerRow = new St.BoxLayout({
                     vertical: false,
                     style: 'spacing: 6px; width: 196px;',
@@ -468,16 +463,19 @@ export default class ZeravoDesktopExtension extends Extension {
                 const closeBtn = new St.Button({
                     label: '×',
                     reactive: true,
-                    style: 'font-size: 13px; font-weight: bold; padding: 0 5px; border-radius: 6px;',
+                    can_focus: true,
+                    style: 'font-size: 14px; font-weight: bold; padding: 1px 7px; border-radius: 6px; background-color: rgba(239, 68, 68, 0.22); color: #f87171;',
                 });
                 closeBtn.connect('clicked', () => {
-                    try { win.delete(global.get_current_time()); } catch (_e) {}
                     this._hidePreviewImmediate();
+                    try {
+                        win.delete(global.get_current_time());
+                    } catch (_e) {}
                 });
                 headerRow.add_child(closeBtn);
-                cardInner.add_child(headerRow);
+                card.add_child(headerRow);
 
-                // Live thumbnail clone
+                // Live thumbnail clone wrapped in its own clickable button
                 const thumbW = 196;
                 const thumbH = 116;
                 const thumbWrap = new St.Widget({
@@ -501,9 +499,18 @@ export default class ZeravoDesktopExtension extends Extension {
                     thumbWrap.add_child(clone);
                 }
 
-                cardInner.add_child(thumbWrap);
-                cardBtn.set_child(cardInner);
-                cardBtn.connect('enter-event', () => {
+                const thumbBtn = new St.Button({
+                    reactive: true,
+                    can_focus: true,
+                    child: thumbWrap,
+                });
+                thumbBtn.connect('clicked', () => {
+                    this._hidePreviewImmediate();
+                    Main.activateWindow(win);
+                });
+
+                card.add_child(thumbBtn);
+                card.connect('enter-event', () => {
                     if (this._peekTimer) {
                         GLib.source_remove(this._peekTimer);
                         this._peekTimer = 0;
@@ -514,19 +521,15 @@ export default class ZeravoDesktopExtension extends Extension {
                         return GLib.SOURCE_REMOVE;
                     });
                 });
-                cardBtn.connect('leave-event', () => {
+                card.connect('leave-event', () => {
                     if (this._peekTimer) {
                         GLib.source_remove(this._peekTimer);
                         this._peekTimer = 0;
                     }
                     this._stopPeek();
                 });
-                cardBtn.connect('clicked', () => {
-                    this._hidePreviewImmediate();
-                    Main.activateWindow(win);
-                });
 
-                this._previewBox.add_child(cardBtn);
+                this._previewBox.add_child(card);
             }
 
             Main.uiGroup.add_child(this._previewBox);
@@ -714,15 +717,39 @@ export default class ZeravoDesktopExtension extends Extension {
         }
     }
 
+    _applyScreenBrightness(val) {
+        const clamped = Math.max(0.0, Math.min(1.0, val));
+        // Real instant GPU brightness effect on Main.uiGroup (works on all desktops & VMs)
+        const EFFECT_NAME = 'zeravos-brightness';
+        if (clamped >= 0.99) {
+            if (Main.uiGroup.get_effect(EFFECT_NAME))
+                Main.uiGroup.remove_effect_by_name(EFFECT_NAME);
+        } else {
+            let fx = Main.uiGroup.get_effect(EFFECT_NAME);
+            if (!fx) {
+                fx = new Clutter.BrightnessContrastEffect();
+                Main.uiGroup.add_effect_with_name(EFFECT_NAME, fx);
+            }
+            fx.set_brightness((clamped - 1.0) * 0.65);
+        }
+
+        // Also adjust hardware backlight if present (laptops)
+        try {
+            const blDir = Gio.File.new_for_path('/sys/class/backlight');
+            if (blDir.query_exists(null)) {
+                const pct = Math.max(10, Math.round(clamped * 100));
+                GLib.spawn_command_line_async(`brightnessctl set ${pct}%`);
+            }
+        } catch (_e) {}
+    }
+
     _initQuickSettings() {
         try {
             const qs = Main.panel.statusArea.quickSettings;
             if (!qs || this._qsIndicator)
                 return;
 
-            const indicator = new QuickSettings.SystemIndicator();
-
-            // Add Screen Brightness slider when hardware backlight slider is absent (desktops / VMs)
+            // Full-width (2-column) Screen Brightness slider matching Volume slider width
             const nativeBrightnessVisible = qs._brightness?.quickSettingsItems?.some(i => i.visible);
             if (!nativeBrightnessVisible) {
                 const bSlider = new QuickSettings.QuickSlider({
@@ -730,35 +757,38 @@ export default class ZeravoDesktopExtension extends Extension {
                 });
                 bSlider.slider.accessible_name = 'Brilho da Tela';
                 bSlider.slider.value = 1.0;
-                this._brightnessTimer = 0;
                 bSlider.slider.connect('notify::value', () => {
-                    if (this._brightnessTimer) {
-                        GLib.source_remove(this._brightnessTimer);
-                        this._brightnessTimer = 0;
-                    }
-                    this._brightnessTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
-                        this._brightnessTimer = 0;
-                        const level = Math.max(0.30, Math.min(1.0, 0.30 + bSlider.slider.value * 0.70));
-                        GLib.spawn_command_line_async(
-                            `sh -c 'for out in $(xrandr --listmonitors 2>/dev/null | awk "NR>1{print \\$NF}"); do xrandr --output "$out" --brightness ${level.toFixed(2)} 2>/dev/null; done'`
-                        );
-                        return GLib.SOURCE_REMOVE;
-                    });
+                    this._applyScreenBrightness(bSlider.slider.value);
                 });
-                indicator.quickSettingsItems.push(bSlider);
+
+                // Add with column span = 2 so it matches the full width of the Volume slider
+                qs.menu.addItem(bSlider, 2);
+                const volItem = qs._volumeOutput?.quickSettingsItems?.[0] || qs._volume?.quickSettingsItems?.[0];
+                if (volItem && qs.menu._grid && volItem.get_parent() === qs.menu._grid) {
+                    qs.menu._grid.set_child_above_sibling(bSlider, volItem);
+                }
+                this._brightnessSlider = bSlider;
             }
 
-            // Quick toggle to open ZeravoOS Appearance
+            // Quick toggle to open ZeravoOS Appearance (registered desktop app)
+            const indicator = new QuickSettings.SystemIndicator();
             const appToggle = new QuickSettings.QuickToggle({
                 title: 'Appearance',
                 subtitle: 'Layouts & Efeitos',
-                iconName: 'preferences-desktop-theme-symbolic',
+                iconName: 'zeravos-appearance',
                 toggleMode: false,
             });
             appToggle.connect('clicked', () => {
                 try {
                     qs.menu.close();
-                    GLib.spawn_command_line_async('/usr/local/bin/zeravos-appearance');
+                    const app = Shell.AppSystem.get_default().lookup_app('zeravos-appearance.desktop');
+                    if (app) {
+                        app.activate();
+                    } else {
+                        const info = Gio.DesktopAppInfo.new('zeravos-appearance.desktop');
+                        if (info)
+                            info.launch([], null);
+                    }
                 } catch (_e) {}
             });
             indicator.quickSettingsItems.push(appToggle);
@@ -773,6 +803,14 @@ export default class ZeravoDesktopExtension extends Extension {
         if (this._brightnessTimer) {
             GLib.source_remove(this._brightnessTimer);
             this._brightnessTimer = 0;
+        }
+        try {
+            if (Main.uiGroup.get_effect('zeravos-brightness'))
+                Main.uiGroup.remove_effect_by_name('zeravos-brightness');
+        } catch (_e) {}
+        if (this._brightnessSlider) {
+            try { this._brightnessSlider.destroy(); } catch (_e) {}
+            this._brightnessSlider = null;
         }
         if (this._qsIndicator) {
             try {

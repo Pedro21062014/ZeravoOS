@@ -19,9 +19,14 @@
                     <property name="activatable">False</property>
                     <child type="suffix">
                       <object class="GtkLinkButton">
-                        <property name="label">Abrir Appearance</property>
                         <property name="uri">zeravos-appearance://open</property>
                         <property name="valign">center</property>
+                        <child>
+                          <object class="AdwButtonContent">
+                            <property name="icon-name">preferences-desktop-theme-symbolic</property>
+                            <property name="label">Abrir Appearance</property>
+                          </object>
+                        </child>
                         <style>
                           <class name="suggested-action"/>
                           <class name="pill"/>

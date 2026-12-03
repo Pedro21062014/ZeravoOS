@@ -213,8 +213,13 @@
                                     </child>
                                     <child>
                                       <object class="GtkLinkButton">
-                                        <property name="label">Desinstalar (Delete)</property>
                                         <property name="uri">zeravos-app-manager://open</property>
+                                        <child>
+                                          <object class="AdwButtonContent">
+                                            <property name="icon-name">user-trash-symbolic</property>
+                                            <property name="label">Desinstalar</property>
+                                          </object>
+                                        </child>
                                         <style>
                                           <class name="pill"/>
                                           <class name="destructive-action"/>

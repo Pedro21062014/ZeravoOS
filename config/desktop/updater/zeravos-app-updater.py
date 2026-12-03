@@ -299,14 +299,16 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         btn_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12, halign=Gtk.Align.CENTER)
         btn_row.set_margin_top(8)
 
-        btn_open = Gtk.Button(label="Abrir")
+        btn_open = Gtk.Button()
+        btn_open.set_child(Adw.ButtonContent(icon_name="media-playback-start-symbolic", label="Abrir"))
         btn_open.add_css_class("pill")
         btn_open.add_css_class("suggested-action")
         btn_open.connect("clicked", lambda _b: self._launch_app(info))
         btn_row.append(btn_open)
 
         if not sys_protected and kind in ("apt", "flatpak") and pkg_name:
-            btn_del = Gtk.Button(label="Desinstalar (Delete)")
+            btn_del = Gtk.Button()
+            btn_del.set_child(Adw.ButtonContent(icon_name="user-trash-symbolic", label="Desinstalar"))
             btn_del.add_css_class("pill")
             btn_del.add_css_class("destructive-action")
             btn_del.connect("clicked", lambda _b: self._confirm_uninstall(name, kind, pkg_name))

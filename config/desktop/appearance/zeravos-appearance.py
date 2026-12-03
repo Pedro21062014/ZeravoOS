@@ -60,6 +60,7 @@ CSS = """
 class AppearanceWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Appearance")
+        self.set_icon_name("zeravos-appearance")
         self.set_default_size(760, 600)
 
         provider = Gtk.CssProvider()
