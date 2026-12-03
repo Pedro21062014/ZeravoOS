@@ -35,6 +35,21 @@ duration=380.0
 x-tiles=15.0
 y-tiles=20.0
 
+[org/gnome/shell/extensions/desktop-cube]
+enable-desktop-dragging=true
+enable-panel-dragging=true
+enable-overview-dragging=true
+do-explode=true
+window-parallax=0.5
+
+[org/gnome/shell/extensions/com/github/hermes83/compiz-windows-effect]
+friction=3.5
+spring-k=3.8
+speedup-factor-divider=12.0
+mass=70.0
+maximize-effect=true
+resize-effect=false
+
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
 gtk-theme='WhiteSur-Dark'

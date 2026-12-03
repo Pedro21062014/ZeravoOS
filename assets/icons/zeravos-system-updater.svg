@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="sysBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="55%" stop-color="#312E81"/>
+      <stop offset="100%" stop-color="#4C1D95"/>
+    </linearGradient>
+    <linearGradient id="sysRing" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#sysBg)"/>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="1.5"/>
+  <!-- Circular OS Refresh Arrows -->
+  <path d="M20 26A14 14 0 0 1 45 23" fill="none" stroke="url(#sysRing)" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M45 17v7h-7" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M44 38A14 14 0 0 1 19 41" fill="none" stroke="url(#sysRing)" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M19 47v-7h7" fill="none" stroke="#A855F7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- ZeravoOS 'Z' Core Emblem -->
+  <path d="M26 26h12l-12 12h12" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

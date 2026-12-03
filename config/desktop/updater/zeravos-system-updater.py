@@ -44,6 +44,7 @@ def run_privileged(cmd_list):
 class SystemUpdaterWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Atualização do Sistema ZeravoOS")
+        self.set_icon_name("zeravos-system-updater")
         self.set_default_size(660, 540)
         self.busy = False
         self.sys_updates = []
@@ -82,7 +83,7 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
             title="ZeravoOS 24.04 LTS (macOS Cupertino Edition)",
             subtitle=f"Versão instalada: {read_local_version()}"
         )
-        ico = Gtk.Image.new_from_icon_name("zeravos-appearance")
+        ico = Gtk.Image.new_from_icon_name("zeravos-system-updater")
         ico.set_pixel_size(40)
         self.hero_row.add_prefix(ico)
         self.spinner = Gtk.Spinner()

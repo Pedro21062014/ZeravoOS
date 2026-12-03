@@ -28,6 +28,7 @@ def run_privileged(cmd_list):
 class AppUpdaterWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Atualizações de Aplicativos")
+        self.set_icon_name("zeravos-app-updater")
         self.set_default_size(680, 560)
         self.updates = []
         self.flatpak_updates = []

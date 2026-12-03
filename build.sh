@@ -232,13 +232,15 @@ update-alternatives --set default.plymouth /usr/share/plymouth/themes/zeravos/ze
 update-initramfs -u -k all
 PLYMOUTH_EOF
 
-# Install GNOME 46 Extensions: Dash2Dock Animated (macOS hover zoom) & Compiz Magic Lamp (macOS minimize genie)
-log "Instalando extensões GNOME 46 (Dash2Dock Animated + Magic Lamp Minimize)..."
+# Install GNOME 46 Extensions: Dash2Dock Animated, Magic Lamp, Desktop Cube & Wobbly Windows
+log "Instalando extensões GNOME 46 (Dash2Dock, Magic Lamp, Cubo 3D, Janelas Gelatina)..."
 EXT_DIR="$CHROOT/usr/share/gnome-shell/extensions"
 mkdir -p "$EXT_DIR" "$THEME_CACHE/extensions"
 
 D2D_UUID="dash2dock-lite@icedman.github.com"
 LAMP_UUID="compiz-alike-magic-lamp-effect@hermes83.github.com"
+CUBE_UUID="desktop-cube@schneegans.github.com"
+WOBBLY_UUID="compiz-windows-effect@hermes83.github.com"
 
 if [ ! -f "$THEME_CACHE/extensions/d2d.zip" ]; then
     curl -fsSL "https://extensions.gnome.org/download-extension/${D2D_UUID}.shell-extension.zip?version_tag=71180" -o "$THEME_CACHE/extensions/d2d.zip"
@@ -246,11 +248,19 @@ fi
 if [ ! -f "$THEME_CACHE/extensions/lamp.zip" ]; then
     curl -fsSL "https://extensions.gnome.org/download-extension/${LAMP_UUID}.shell-extension.zip?version_tag=76122" -o "$THEME_CACHE/extensions/lamp.zip"
 fi
+if [ ! -f "$THEME_CACHE/extensions/cube.zip" ]; then
+    curl -fsSL "https://extensions.gnome.org/download-extension/${CUBE_UUID}.shell-extension.zip?version_tag=76156" -o "$THEME_CACHE/extensions/cube.zip"
+fi
+if [ ! -f "$THEME_CACHE/extensions/wobbly.zip" ]; then
+    curl -fsSL "https://extensions.gnome.org/download-extension/${WOBBLY_UUID}.shell-extension.zip?version_tag=67396" -o "$THEME_CACHE/extensions/wobbly.zip"
+fi
 
-rm -rf "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID"
-mkdir -p "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID"
+rm -rf "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID" "$EXT_DIR/$CUBE_UUID" "$EXT_DIR/$WOBBLY_UUID"
+mkdir -p "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID" "$EXT_DIR/$CUBE_UUID" "$EXT_DIR/$WOBBLY_UUID"
 unzip -q -o "$THEME_CACHE/extensions/d2d.zip" -d "$EXT_DIR/$D2D_UUID"
 unzip -q -o "$THEME_CACHE/extensions/lamp.zip" -d "$EXT_DIR/$LAMP_UUID"
+unzip -q -o "$THEME_CACHE/extensions/cube.zip" -d "$EXT_DIR/$CUBE_UUID"
+unzip -q -o "$THEME_CACHE/extensions/wobbly.zip" -d "$EXT_DIR/$WOBBLY_UUID"
 
 # Keep left/right vertical dock below the GNOME top bar so the Workspace switcher is never covered
 python3 - "$EXT_DIR/$D2D_UUID/dock.js" << 'D2D_PATCH_EOF'
@@ -278,16 +288,18 @@ D2D_PATCH_EOF
 # Install extension GSettings schemas globally so Appearance app & dconf can configure them
 cp "$EXT_DIR/$D2D_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 cp "$EXT_DIR/$LAMP_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
+cp "$EXT_DIR/$CUBE_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
+cp "$EXT_DIR/$WOBBLY_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 chroot "$CHROOT" glib-compile-schemas /usr/share/glib-2.0/schemas/
 
 # IMPORTANT: GNOME Shell 45+ Extension.getSettings() loads <ext>/schemas/gschemas.compiled whenever the
 # schemas/ directory exists. Zips from extensions.gnome.org ship only the .xml, so without compiling here
 # the extension crashes on enable (=> no Dock at all on the desktop).
-for uuid in "$D2D_UUID" "$LAMP_UUID"; do
+for uuid in "$D2D_UUID" "$LAMP_UUID" "$CUBE_UUID" "$WOBBLY_UUID"; do
     chroot "$CHROOT" glib-compile-schemas --strict "/usr/share/gnome-shell/extensions/$uuid/schemas/"
     test -f "$EXT_DIR/$uuid/schemas/gschemas.compiled" || { echo "ERRO: gschemas.compiled ausente em $uuid" >&2; exit 1; }
 done
-chmod -R a+rX "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID"
+chmod -R a+rX "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID" "$EXT_DIR/$CUBE_UUID" "$EXT_DIR/$WOBBLY_UUID"
 
 # ZeravoOS Desktop extension: boot straight to the desktop + Dock (skip the Activities overview at login)
 rm -rf "$EXT_DIR/zeravos-desktop@zeravos.org"
@@ -298,6 +310,22 @@ chmod -R a+rX "$EXT_DIR/zeravos-desktop@zeravos.org"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.py" "$CHROOT/usr/local/bin/zeravos-appearance"
 chmod +x "$CHROOT/usr/local/bin/zeravos-appearance"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.desktop" "$CHROOT/usr/share/applications/zeravos-appearance.desktop"
+cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance-handler.desktop" "$CHROOT/usr/share/applications/zeravos-appearance-handler.desktop"
+
+# GNOME Settings Appearance panel overlay (button to open ZeravoOS Appearance app)
+mkdir -p "$CHROOT/usr/share/zeravos/gcc-overlay/background" "$CHROOT/etc/environment.d" "$CHROOT/etc/skel/.config"
+cp "$REPO_DIR/config/desktop/gnome/gcc-overlay/background/cc-background-panel.ui" \
+    "$CHROOT/usr/share/zeravos/gcc-overlay/background/cc-background-panel.ui"
+chmod 0644 "$CHROOT/usr/share/zeravos/gcc-overlay/background/cc-background-panel.ui"
+cat > "$CHROOT/etc/environment.d/90-zeravos-gcc.conf" << 'GCC_ENV_EOF'
+G_RESOURCE_OVERLAYS=/org/gnome/control-center/background=/usr/share/zeravos/gcc-overlay/background
+GCC_ENV_EOF
+grep -q "G_RESOURCE_OVERLAYS=" "$CHROOT/etc/environment" 2>/dev/null || \
+    echo 'G_RESOURCE_OVERLAYS=/org/gnome/control-center/background=/usr/share/zeravos/gcc-overlay/background' >> "$CHROOT/etc/environment"
+cat > "$CHROOT/etc/skel/.config/mimeapps.list" << 'MIME_EOF'
+[Default Applications]
+x-scheme-handler/zeravos-appearance=zeravos-appearance-handler.desktop
+MIME_EOF
 
 # ZeravoOS App Updater & System Updater
 cp "$REPO_DIR/config/desktop/updater/zeravos-app-updater.py" "$CHROOT/usr/local/bin/zeravos-app-updater"
@@ -313,6 +341,8 @@ cp "$REPO_DIR/config/desktop/updater/zeravos-system-updater.desktop" "$CHROOT/us
 mkdir -p "$CHROOT/usr/share/icons/hicolor/scalable/apps" "$CHROOT/usr/local/share/applications"
 cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-file-explorer.svg"
 cp "$REPO_DIR/assets/icons/zeravos-appearance.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg"
+cp "$REPO_DIR/assets/icons/zeravos-app-updater.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-app-updater.svg"
+cp "$REPO_DIR/assets/icons/zeravos-system-updater.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-system-updater.svg"
 sed -e 's/^Icon=.*/Icon=zeravos-file-explorer/' \
     "$CHROOT/usr/share/applications/org.gnome.Nautilus.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Nautilus.desktop"
 if [ -f "$CHROOT/usr/share/icons/hicolor/scalable/apps/org.gnome.Software.svg" ] && [ -f "$CHROOT/usr/share/applications/org.gnome.Software.desktop" ]; then
@@ -391,6 +421,8 @@ mkdir -p "$CHROOT/etc/calamares/branding/zeravos" "$CHROOT/etc/calamares/modules
 cp "$REPO_DIR/config/calamares/settings.conf" "$CHROOT/etc/calamares/settings.conf"
 cp "$REPO_DIR/config/calamares/branding/zeravos/"* "$CHROOT/etc/calamares/branding/zeravos/"
 cp "$REPO_DIR/assets/logo/zeravos-logo.png" "$CHROOT/etc/calamares/branding/zeravos/zeravos-logo.png"
+cp "$REPO_DIR/assets/wallpapers/zeravos-cupertino.jpg" "$CHROOT/etc/calamares/branding/zeravos/zeravos-cupertino.jpg"
+cp "$REPO_DIR/assets/wallpapers/zeravos-brand.jpg" "$CHROOT/etc/calamares/branding/zeravos/zeravos-brand.jpg"
 cp "$REPO_DIR/config/calamares/modules/"*.conf "$CHROOT/etc/calamares/modules/"
 
 # OS Branding (ZeravoOS everywhere: Settings About, neofetch, tty, lsb_release)

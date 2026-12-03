@@ -9,6 +9,7 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Mtk from 'gi://Mtk';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -118,6 +119,12 @@ export default class ZeravoDesktopExtension extends Extension {
         }
         this._scheduleGeometryUpdate();
 
+        this._periodicGeomTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+            if (!Main.overview.visible)
+                this._updateAllIconGeometries();
+            return GLib.SOURCE_CONTINUE;
+        });
+
         // Hover preview on Dash2Dock icons
         this._signals.push([
             global.stage,
@@ -140,8 +147,10 @@ export default class ZeravoDesktopExtension extends Extension {
     _trackWindow(win) {
         if (!win)
             return;
-        const id = win.connect('position-changed', () => {
-            // Keep geometry fresh when windows move/tile
+        const posId = win.connect('position-changed', () => {
+            this._updateWindowGeometry(win);
+        });
+        const sizeId = win.connect('size-changed', () => {
             this._updateWindowGeometry(win);
         });
         const unm = win.connect('unmanaged', () => {
@@ -153,7 +162,7 @@ export default class ZeravoDesktopExtension extends Extension {
                 return true;
             });
         });
-        this._winSignals.push([win, id], [win, unm]);
+        this._winSignals.push([win, posId], [win, sizeId], [win, unm]);
     }
 
     _scheduleGeometryUpdate() {
@@ -242,54 +251,78 @@ export default class ZeravoDesktopExtension extends Extension {
             if (!d2dExt || d2dExt.state !== STATE_ACTIVE)
                 return;
 
-            const items = this._getD2DDockItems();
+            const items = this._getD2DDockItems().filter(e => e.item && e.item.visible !== false);
+            const winMon = win.get_monitor();
+            const monitor = Main.layoutManager.monitors[winMon] || Main.layoutManager.primaryMonitor;
+            const tracker = Shell.WindowTracker.get_default();
+            const winApp = tracker ? tracker.get_window_app(win) : null;
+            const winAppId = winApp && winApp.get_id ? winApp.get_id() : null;
             const winPid = win.get_pid();
-            const winWmClass = (win.get_wm_class() || '').toLowerCase();
+
+            const pickBest = candidates => {
+                if (!candidates.length)
+                    return null;
+                return candidates.find(e => e.dock?.monitorIndex === winMon) || candidates[0];
+            };
 
             let match = null;
-            for (const entry of items) {
-                const appWins = entry.app.get_windows ? entry.app.get_windows() : [];
-                if (appWins.includes(win)) {
-                    match = entry;
-                    break;
-                }
+            if (winApp) {
+                match = pickBest(items.filter(e =>
+                    e.app === winApp || (winAppId && e.app.get_id && e.app.get_id() === winAppId)
+                ));
+            }
+            if (!match) {
+                match = pickBest(items.filter(e => {
+                    const appWins = e.app.get_windows ? e.app.get_windows() : [];
+                    return appWins.includes(win);
+                }));
             }
             if (!match && winPid) {
-                for (const entry of items) {
-                    const pids = entry.app.get_pids ? entry.app.get_pids() : [];
-                    if (pids.includes(winPid)) {
-                        match = entry;
-                        break;
-                    }
-                }
-            }
-            if (!match && winWmClass) {
-                for (const entry of items) {
-                    const id = (entry.app.get_id ? entry.app.get_id() : '').toLowerCase();
-                    if (id && id.includes(winWmClass)) {
-                        match = entry;
-                        break;
-                    }
-                }
+                match = pickBest(items.filter(e => {
+                    const pids = e.app.get_pids ? e.app.get_pids() : [];
+                    return pids.includes(winPid);
+                }));
             }
 
+            let loc = 0;
+            try {
+                if (this._d2dSettings)
+                    loc = this._d2dSettings.get_int('dock-location');
+            } catch (_e) {}
+
             let rect = null;
-            if (match) {
+            if (match && monitor) {
                 const targetActor = match.item._icon || match.item;
                 const [px, py] = targetActor.get_transformed_position();
                 const [pw, ph] = targetActor.get_transformed_size();
                 if (pw > 0 && ph > 0 && (px !== 0 || py !== 0)) {
-                    rect = new Mtk.Rectangle({
-                        x: Math.round(px),
-                        y: Math.round(py),
-                        width: Math.round(pw),
-                        height: Math.round(ph),
-                    });
+                    let rx = Math.round(px);
+                    let ry = Math.round(py);
+                    let rw = Math.round(pw);
+                    let rh = Math.round(ph);
+
+                    // Snap outer edge to dock-location so Magic Lamp's EPSILON=40 check
+                    // always resolves the exact side (prevents going to TOP/LEFT/RIGHT by mistake)
+                    if (loc === 0) {
+                        rh = Math.max(rh, 48);
+                        ry = Math.max(ry, monitor.y + monitor.height - rh);
+                    } else if (loc === 1) {
+                        rw = Math.max(rw, 48);
+                        rx = monitor.x;
+                    } else if (loc === 2) {
+                        rw = Math.max(rw, 48);
+                        rx = monitor.x + monitor.width - rw;
+                    } else if (loc === 3) {
+                        rh = Math.max(rh, 48);
+                        ry = monitor.y;
+                    }
+
+                    rect = new Mtk.Rectangle({x: rx, y: ry, width: rw, height: rh});
                 }
             }
 
             if (!rect)
-                rect = this._getFallbackDockRect(win.get_monitor());
+                rect = this._getFallbackDockRect(winMon);
 
             win.set_icon_geometry(rect);
         } catch (_e) {
@@ -686,6 +719,10 @@ export default class ZeravoDesktopExtension extends Extension {
         if (this._geomTimer) {
             GLib.source_remove(this._geomTimer);
             this._geomTimer = 0;
+        }
+        if (this._periodicGeomTimer) {
+            GLib.source_remove(this._periodicGeomTimer);
+            this._periodicGeomTimer = 0;
         }
         this._hidePreviewImmediate();
 

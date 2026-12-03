@@ -88,7 +88,7 @@ class AppearanceWindow(Adw.ApplicationWindow):
         p2 = stack.add_titled(self._build_wallpapers_page(), "wallpapers", "Wallpapers")
         p2.set_icon_name("preferences-desktop-wallpaper-symbolic")
 
-        p3 = stack.add_titled(self._build_fonts_dock_page(), "fonts", "Fontes & Dock")
+        p3 = stack.add_titled(self._build_fonts_dock_page(), "fonts", "Fontes & Efeitos")
         p3.set_icon_name("preferences-desktop-font-symbolic")
 
         self._iface_settings = Gio.Settings.new("org.gnome.desktop.interface")
@@ -336,7 +336,43 @@ class AppearanceWindow(Adw.ApplicationWindow):
         ))
         dock_group.add(trash_row)
 
+        effects_group = Adw.PreferencesGroup(
+            title="Efeitos 3D & Janelas",
+            description="Efeitos visuais extras para área de trabalho e janelas"
+        )
+        root.append(effects_group)
+
+        shell_settings = Gio.Settings.new("org.gnome.shell")
+        enabled_exts = set(shell_settings.get_strv("enabled-extensions") or [])
+
+        cube_uuid = "desktop-cube@schneegans.github.com"
+        cube_row = Adw.SwitchRow(
+            title="Cubo 3D ao trocar de Workspace",
+            subtitle="Gira as áreas de trabalho em um cubo 3D interativo"
+        )
+        cube_row.set_active(cube_uuid in enabled_exts)
+        cube_row.connect("notify::active", lambda r, _p: self._toggle_extension(
+            cube_uuid, r.get_active(), "Cubo 3D"
+        ))
+        effects_group.add(cube_row)
+
+        wobbly_uuid = "compiz-windows-effect@hermes83.github.com"
+        wobbly_row = Adw.SwitchRow(
+            title="Janelas Gelatina (estilo Zorin OS)",
+            subtitle="Efeito elástico suave ao mover e maximizar janelas"
+        )
+        wobbly_row.set_active(wobbly_uuid in enabled_exts)
+        wobbly_row.connect("notify::active", lambda r, _p: self._toggle_extension(
+            wobbly_uuid, r.get_active(), "Janelas Gelatina"
+        ))
+        effects_group.add(wobbly_row)
+
         return scroll
+
+    def _toggle_extension(self, uuid, active, label):
+        action = "enable" if active else "disable"
+        subprocess.run(["gnome-extensions", action, uuid], check=False)
+        self._toast(f"{label} {'ativado' if active else 'desativado'}")
 
     def apply_layout(self, layout, label):
         d2d = "org.gnome.shell.extensions.dash2dock-lite"

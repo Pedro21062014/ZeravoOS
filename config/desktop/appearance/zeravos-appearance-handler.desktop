@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=ZeravoOS Appearance URI Handler
+Exec=/usr/local/bin/zeravos-appearance
+Type=Application
+NoDisplay=true
+MimeType=x-scheme-handler/zeravos-appearance;

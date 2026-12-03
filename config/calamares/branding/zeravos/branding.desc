@@ -1,10 +1,10 @@
 ---
 componentName: zeravos
 
-welcomeStyleCalamares: false
+welcomeStyleCalamares: true
 welcomeExpandingLogo: true
 windowExpanding: normal
-windowSize: 960px,620px
+windowSize: 1024px,660px
 windowPlacement: center
 
 strings:
@@ -27,9 +27,10 @@ images:
 
 slideshow: "show.qml"
 slideshowAPI: 2
+stylesheet: "stylesheet.qss"
 
 style:
-   sidebarBackground:    "#1c1c1e"
-   sidebarText:          "#e5e5ea"
+   sidebarBackground:    "#12141c"
+   sidebarText:          "#9ca3af"
    sidebarTextSelect:    "#ffffff"
    sidebarTextHighlight: "#0a84ff"

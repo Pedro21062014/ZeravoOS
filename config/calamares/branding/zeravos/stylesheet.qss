@@ -1,0 +1,142 @@
+/* ZeravoOS 24.04 LTS — Calamares Dark Cupertino Theme */
+
+QWidget {
+    background-color: #181a24;
+    color: #f3f4f6;
+    font-family: "Inter", "Ubuntu", "Cantarell", sans-serif;
+    font-size: 13px;
+}
+
+QMainWindow, QDialog {
+    background-color: #181a24;
+}
+
+#sidebar, QListView#sidebarMenu {
+    background-color: #12141c;
+    border-right: 1px solid #262a38;
+    padding: 8px;
+}
+
+QLabel {
+    background-color: transparent;
+    color: #e5e7eb;
+}
+
+QPushButton {
+    background-color: #252836;
+    color: #f3f4f6;
+    border: 1px solid #35394b;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-weight: 600;
+    min-height: 20px;
+}
+
+QPushButton:hover {
+    background-color: #2f3346;
+    border-color: #4b526b;
+}
+
+QPushButton:pressed {
+    background-color: #1f2230;
+}
+
+QPushButton:disabled {
+    background-color: #1e202b;
+    color: #6b7280;
+    border-color: #282b38;
+}
+
+QPushButton#nextButton, QPushButton#installButton, QPushButton[default="true"] {
+    background-color: #0a84ff;
+    color: #ffffff;
+    border: 1px solid #3b9eff;
+}
+
+QPushButton#nextButton:hover, QPushButton#installButton:hover, QPushButton[default="true"]:hover {
+    background-color: #2593ff;
+}
+
+QLineEdit, QComboBox, QSpinBox, QPlainTextEdit, QTextEdit {
+    background-color: #1e202b;
+    color: #f9fafb;
+    border: 1px solid #313548;
+    border-radius: 8px;
+    padding: 6px 10px;
+    selection-background-color: #0a84ff;
+}
+
+QLineEdit:focus, QComboBox:focus {
+    border: 1px solid #0a84ff;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+
+QTreeView, QListView, QTableView {
+    background-color: #1c1e29;
+    alternate-background-color: #212432;
+    color: #f3f4f6;
+    border: 1px solid #2c3040;
+    border-radius: 8px;
+    padding: 4px;
+}
+
+QTreeView::item:selected, QListView::item:selected {
+    background-color: #0a84ff;
+    color: #ffffff;
+    border-radius: 6px;
+}
+
+QProgressBar {
+    background-color: #252836;
+    border: 1px solid #313548;
+    border-radius: 6px;
+    height: 10px;
+    text-align: center;
+    color: #ffffff;
+    font-size: 11px;
+}
+
+QProgressBar::chunk {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #0a84ff, stop:1 #5e5ce6);
+    border-radius: 5px;
+}
+
+QCheckBox, QRadioButton {
+    spacing: 8px;
+    color: #e5e7eb;
+}
+
+QGroupBox {
+    border: 1px solid #2b2f40;
+    border-radius: 10px;
+    margin-top: 12px;
+    padding-top: 14px;
+    font-weight: 600;
+}
+
+QGroupBox::title {
+    subcontrol-origin: margin;
+    left: 12px;
+    padding: 0 6px;
+    color: #93c5fd;
+}
+
+QScrollBar:vertical {
+    background: #161821;
+    width: 10px;
+    border-radius: 5px;
+}
+
+QScrollBar::handle:vertical {
+    background: #35394b;
+    border-radius: 5px;
+    min-height: 24px;
+}
+
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+    height: 0px;
+}

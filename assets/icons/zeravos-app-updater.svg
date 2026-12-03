@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="appBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A84FF"/>
+      <stop offset="100%" stop-color="#00C7BE"/>
+    </linearGradient>
+    <linearGradient id="appGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98"/>
+      <stop offset="100%" stop-color="#E6F4FF" stop-opacity="0.92"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#appBg)"/>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+  <!-- 2x2 App Grid -->
+  <rect x="14" y="14" width="14" height="14" rx="4" fill="url(#appGlass)"/>
+  <rect x="32" y="14" width="14" height="14" rx="4" fill="url(#appGlass)" fill-opacity="0.82"/>
+  <rect x="14" y="32" width="14" height="14" rx="4" fill="url(#appGlass)" fill-opacity="0.82"/>
+  <!-- Download / Update Badge -->
+  <circle cx="43" cy="43" r="12" fill="#0F172A" stroke="#FFFFFF" stroke-width="2"/>
+  <path d="M43 36v10m0 0l-4-4m4 4l4-4" fill="none" stroke="#38BDF8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
