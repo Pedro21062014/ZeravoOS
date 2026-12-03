@@ -128,6 +128,7 @@ export default class ZeravoDesktopExtension extends Extension {
         });
 
         // Hover preview on Dash2Dock icons
+        this._previewActions = [];
         this._signals.push([
             global.stage,
             global.stage.connect('captured-event', (_stage, event) => {
@@ -137,6 +138,12 @@ export default class ZeravoDesktopExtension extends Extension {
                 } else if (event.type() === Clutter.EventType.BUTTON_PRESS) {
                     if (this._previewBox && this._previewBox.visible) {
                         const [x, y] = event.get_coords();
+                        for (const act of (this._previewActions || [])) {
+                            if (this._isPointInActor(x, y, act.actor)) {
+                                act.fn();
+                                return Clutter.EVENT_STOP;
+                            }
+                        }
                         if (!this._isPointInActor(x, y, this._previewBox))
                             this._hidePreviewImmediate();
                     }
@@ -464,14 +471,19 @@ export default class ZeravoDesktopExtension extends Extension {
                     label: '×',
                     reactive: true,
                     can_focus: true,
-                    style: 'font-size: 14px; font-weight: bold; padding: 1px 7px; border-radius: 6px; background-color: rgba(239, 68, 68, 0.22); color: #f87171;',
+                    style: 'font-size: 14px; font-weight: bold; padding: 1px 8px; border-radius: 6px; background-color: rgba(239, 68, 68, 0.25); color: #f87171;',
                 });
-                closeBtn.connect('clicked', () => {
+                const doClose = () => {
                     this._hidePreviewImmediate();
                     try {
-                        win.delete(global.get_current_time());
+                        const ts = global.display.get_current_time_roundtrip
+                            ? global.display.get_current_time_roundtrip()
+                            : global.get_current_time();
+                        win.delete(ts || global.get_current_time());
                     } catch (_e) {}
-                });
+                };
+                closeBtn.connect('clicked', doClose);
+                this._previewActions.push({actor: closeBtn, fn: doClose});
                 headerRow.add_child(closeBtn);
                 card.add_child(headerRow);
 
@@ -504,10 +516,12 @@ export default class ZeravoDesktopExtension extends Extension {
                     can_focus: true,
                     child: thumbWrap,
                 });
-                thumbBtn.connect('clicked', () => {
+                const doActivate = () => {
                     this._hidePreviewImmediate();
                     Main.activateWindow(win);
-                });
+                };
+                thumbBtn.connect('clicked', doActivate);
+                this._previewActions.push({actor: thumbBtn, fn: doActivate});
 
                 card.add_child(thumbBtn);
                 card.connect('enter-event', () => {
@@ -623,6 +637,7 @@ export default class ZeravoDesktopExtension extends Extension {
     }
 
     _hidePreviewImmediate() {
+        this._previewActions = [];
         if (this._peekTimer) {
             GLib.source_remove(this._peekTimer);
             this._peekTimer = 0;

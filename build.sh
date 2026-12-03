@@ -286,7 +286,16 @@ new = """      let m = this.getMonitor();
         }
       }"""
 assert old in s, "anchor not found in dock.js"
-open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+s = s.replace(old, new, 1)
+
+old2 = "      this._snapToContainerEdge(this, this.dash, true);"
+new2 = """      this._snapToContainerEdge(this, this.dash, true);
+      if (vertical && this.extension.panel_mode) {
+        this.dash.y = 8;
+      }"""
+assert old2 in s, "anchor2 not found in dock.js"
+s = s.replace(old2, new2, 1)
+open(p, "w", encoding="utf-8").write(s)
 D2D_PATCH_EOF
 
 # Install extension GSettings schemas globally so Appearance app & dconf can configure them
@@ -348,11 +357,15 @@ cp "$REPO_DIR/config/desktop/updater/zeravos-system-updater.desktop" "$CHROOT/us
 
 # File Explorer (Nautilus): real explorer/folder icon instead of WhiteSur's macOS Finder face.
 # /usr/local/share/applications has priority over /usr/share/applications and survives nautilus upgrades.
-mkdir -p "$CHROOT/usr/share/icons/hicolor/scalable/apps" "$CHROOT/usr/local/share/applications"
-cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-file-explorer.svg"
-cp "$REPO_DIR/assets/icons/zeravos-appearance.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg"
-cp "$REPO_DIR/assets/icons/zeravos-app-updater.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-app-updater.svg"
-cp "$REPO_DIR/assets/icons/zeravos-system-updater.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-system-updater.svg"
+mkdir -p "$CHROOT/usr/share/icons/hicolor/256x256/apps" "$CHROOT/usr/share/icons/hicolor/scalable/apps" "$CHROOT/usr/local/share/applications"
+cp "$REPO_DIR/assets/icons/zeravos-file-explorer.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-file-explorer.png"
+cp "$REPO_DIR/assets/icons/zeravos-appearance.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-appearance.png"
+cp "$REPO_DIR/assets/icons/zeravos-app-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-app-updater.png"
+cp "$REPO_DIR/assets/icons/zeravos-system-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-system-updater.png"
+rm -f "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-file-explorer.svg" \
+      "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg" \
+      "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-app-updater.svg" \
+      "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-system-updater.svg"
 sed -e 's/^Icon=.*/Icon=zeravos-file-explorer/' \
     "$CHROOT/usr/share/applications/org.gnome.Nautilus.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Nautilus.desktop"
 if [ -f "$CHROOT/usr/share/icons/hicolor/scalable/apps/org.gnome.Software.svg" ] && [ -f "$CHROOT/usr/share/applications/org.gnome.Software.desktop" ]; then
