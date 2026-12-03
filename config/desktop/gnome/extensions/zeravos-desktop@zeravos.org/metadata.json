@@ -1,0 +1,8 @@
+{
+  "uuid": "zeravos-desktop@zeravos.org",
+  "name": "ZeravoOS Desktop",
+  "description": "Starts ZeravoOS on the desktop with the Dock instead of the Activities overview.",
+  "shell-version": ["45", "46", "47", "48"],
+  "url": "https://github.com/Pedro21062014/ZeravoOS",
+  "version": 1
+}

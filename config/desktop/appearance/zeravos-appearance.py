@@ -421,7 +421,9 @@ class AppearanceApp(Adw.Application):
     def do_activate(self):
         win = self.props.active_window
         if not win:
+            Gtk.Window.set_default_icon_name("zeravos-appearance")
             win = AppearanceWindow(self)
+            win.set_icon_name("zeravos-appearance")
         win.present()
 
 

@@ -256,10 +256,34 @@ cp "$EXT_DIR/$D2D_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schema
 cp "$EXT_DIR/$LAMP_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 chroot "$CHROOT" glib-compile-schemas /usr/share/glib-2.0/schemas/
 
+# IMPORTANT: GNOME Shell 45+ Extension.getSettings() loads <ext>/schemas/gschemas.compiled whenever the
+# schemas/ directory exists. Zips from extensions.gnome.org ship only the .xml, so without compiling here
+# the extension crashes on enable (=> no Dock at all on the desktop).
+for uuid in "$D2D_UUID" "$LAMP_UUID"; do
+    chroot "$CHROOT" glib-compile-schemas --strict "/usr/share/gnome-shell/extensions/$uuid/schemas/"
+    test -f "$EXT_DIR/$uuid/schemas/gschemas.compiled" || { echo "ERRO: gschemas.compiled ausente em $uuid" >&2; exit 1; }
+done
+chmod -R a+rX "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID"
+
+# ZeravoOS Desktop extension: boot straight to the desktop + Dock (skip the Activities overview at login)
+rm -rf "$EXT_DIR/zeravos-desktop@zeravos.org"
+cp -r "$REPO_DIR/config/desktop/gnome/extensions/zeravos-desktop@zeravos.org" "$EXT_DIR/"
+chmod -R a+rX "$EXT_DIR/zeravos-desktop@zeravos.org"
+
 # ZeravoOS Appearance app (Layouts: macOS / Windows 11 / ZeravoOS Classic, Fonts, Themes, Dock)
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.py" "$CHROOT/usr/local/bin/zeravos-appearance"
 chmod +x "$CHROOT/usr/local/bin/zeravos-appearance"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.desktop" "$CHROOT/usr/share/applications/zeravos-appearance.desktop"
+
+# File Explorer (Nautilus): real explorer/folder icon instead of WhiteSur's macOS Finder face.
+# /usr/local/share/applications has priority over /usr/share/applications and survives nautilus upgrades.
+mkdir -p "$CHROOT/usr/share/icons/hicolor/scalable/apps" "$CHROOT/usr/local/share/applications"
+cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-file-explorer.svg"
+cp "$REPO_DIR/assets/icons/zeravos-appearance.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg"
+sed -e 's/^Icon=.*/Icon=zeravos-file-explorer/' \
+    "$CHROOT/usr/share/applications/org.gnome.Nautilus.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Nautilus.desktop"
+chroot "$CHROOT" gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+chroot "$CHROOT" update-desktop-database /usr/local/share/applications || true
 
 # Rebrand GNOME Settings "Ubuntu Desktop" panel -> "ZeravoOS Desktop"
 if [ -f "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop" ]; then

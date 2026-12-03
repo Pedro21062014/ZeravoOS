@@ -1,7 +1,7 @@
 [org/gnome/shell]
-enabled-extensions=['dash2dock-lite@icedman.github.com', 'compiz-alike-magic-lamp-effect@hermes83.github.com', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ubuntu-appindicators@ubuntu.com']
+enabled-extensions=['zeravos-desktop@zeravos.org', 'dash2dock-lite@icedman.github.com', 'compiz-alike-magic-lamp-effect@hermes83.github.com', 'user-theme@gnome-shell-extensions.gcampax.github.com', 'ubuntu-appindicators@ubuntu.com']
 disabled-extensions=['ubuntu-dock@ubuntu.com']
-favorite-apps=['org.gnome.Nautilus.desktop', 'brave-browser.desktop', 'org.gnome.Terminal.desktop', 'vlc.desktop', 'org.gnome.Software.desktop', 'zeravos-appearance.desktop', 'gnome-control-center.desktop', 'calamares.desktop']
+favorite-apps=['org.gnome.Nautilus.desktop', 'brave-browser.desktop', 'org.gnome.Terminal.desktop', 'vlc.desktop', 'org.gnome.Software.desktop', 'zeravos-appearance.desktop', 'org.gnome.Settings.desktop', 'calamares.desktop']
 
 [org/gnome/shell/extensions/user-theme]
 name='WhiteSur-Dark'
