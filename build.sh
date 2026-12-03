@@ -135,6 +135,9 @@ apt-get install -y --no-install-recommends \
     gir1.2-gtk-4.0 \
     gir1.2-adw-1 \
     pulseaudio \
+    bluez \
+    power-profiles-daemon \
+    brightnessctl \
     gvfs \
     gvfs-backends \
     gtk2-engines-murrine \
@@ -175,6 +178,7 @@ apt-get install -y --no-install-recommends brave-browser
 
 # Enable services
 systemctl enable NetworkManager
+systemctl enable bluetooth power-profiles-daemon 2>/dev/null || true
 ln -sf /lib/systemd/system/gdm.service /etc/systemd/system/display-manager.service
 echo "/usr/sbin/gdm3" > /etc/X11/default-display-manager
 systemctl set-default graphical.target
@@ -312,25 +316,31 @@ chmod +x "$CHROOT/usr/local/bin/zeravos-appearance"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.desktop" "$CHROOT/usr/share/applications/zeravos-appearance.desktop"
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance-handler.desktop" "$CHROOT/usr/share/applications/zeravos-appearance-handler.desktop"
 
-# GNOME Settings Appearance panel overlay (button to open ZeravoOS Appearance app)
-mkdir -p "$CHROOT/usr/share/zeravos/gcc-overlay/background" "$CHROOT/etc/environment.d" "$CHROOT/etc/skel/.config"
+# GNOME Settings Appearance & Apps panel overlays
+mkdir -p "$CHROOT/usr/share/zeravos/gcc-overlay/background" "$CHROOT/usr/share/zeravos/gcc-overlay/applications" "$CHROOT/etc/environment.d" "$CHROOT/etc/skel/.config"
 cp "$REPO_DIR/config/desktop/gnome/gcc-overlay/background/cc-background-panel.ui" \
     "$CHROOT/usr/share/zeravos/gcc-overlay/background/cc-background-panel.ui"
-chmod 0644 "$CHROOT/usr/share/zeravos/gcc-overlay/background/cc-background-panel.ui"
-cat > "$CHROOT/etc/environment.d/90-zeravos-gcc.conf" << 'GCC_ENV_EOF'
-G_RESOURCE_OVERLAYS=/org/gnome/control-center/background=/usr/share/zeravos/gcc-overlay/background
+cp "$REPO_DIR/config/desktop/gnome/gcc-overlay/applications/cc-applications-panel.ui" \
+    "$CHROOT/usr/share/zeravos/gcc-overlay/applications/cc-applications-panel.ui"
+chmod 0644 "$CHROOT/usr/share/zeravos/gcc-overlay/background/cc-background-panel.ui" \
+    "$CHROOT/usr/share/zeravos/gcc-overlay/applications/cc-applications-panel.ui"
+GCC_OVERLAY_VAL="/org/gnome/control-center/background=/usr/share/zeravos/gcc-overlay/background:/org/gnome/control-center/applications=/usr/share/zeravos/gcc-overlay/applications"
+cat > "$CHROOT/etc/environment.d/90-zeravos-gcc.conf" << GCC_ENV_EOF
+G_RESOURCE_OVERLAYS=$GCC_OVERLAY_VAL
 GCC_ENV_EOF
-grep -q "G_RESOURCE_OVERLAYS=" "$CHROOT/etc/environment" 2>/dev/null || \
-    echo 'G_RESOURCE_OVERLAYS=/org/gnome/control-center/background=/usr/share/zeravos/gcc-overlay/background' >> "$CHROOT/etc/environment"
+sed -i '/^G_RESOURCE_OVERLAYS=/d' "$CHROOT/etc/environment" 2>/dev/null || true
+echo "G_RESOURCE_OVERLAYS=$GCC_OVERLAY_VAL" >> "$CHROOT/etc/environment"
 cat > "$CHROOT/etc/skel/.config/mimeapps.list" << 'MIME_EOF'
 [Default Applications]
 x-scheme-handler/zeravos-appearance=zeravos-appearance-handler.desktop
+x-scheme-handler/zeravos-app-manager=zeravos-app-manager-handler.desktop
 MIME_EOF
 
 # ZeravoOS App Updater & System Updater
 cp "$REPO_DIR/config/desktop/updater/zeravos-app-updater.py" "$CHROOT/usr/local/bin/zeravos-app-updater"
 chmod +x "$CHROOT/usr/local/bin/zeravos-app-updater"
 cp "$REPO_DIR/config/desktop/updater/zeravos-app-updater.desktop" "$CHROOT/usr/share/applications/zeravos-app-updater.desktop"
+cp "$REPO_DIR/config/desktop/updater/zeravos-app-manager-handler.desktop" "$CHROOT/usr/share/applications/zeravos-app-manager-handler.desktop"
 
 cp "$REPO_DIR/config/desktop/updater/zeravos-system-updater.py" "$CHROOT/usr/local/bin/zeravos-system-updater"
 chmod +x "$CHROOT/usr/local/bin/zeravos-system-updater"

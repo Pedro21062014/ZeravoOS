@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=ZeravoOS App Manager URI Handler
+Exec=/usr/local/bin/zeravos-app-updater --apps
+Type=Application
+NoDisplay=true
+MimeType=x-scheme-handler/zeravos-app-manager;

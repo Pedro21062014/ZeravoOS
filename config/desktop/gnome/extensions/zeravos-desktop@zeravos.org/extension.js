@@ -7,11 +7,13 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Mtk from 'gi://Mtk';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 const D2D_UUID = 'dash2dock-lite@icedman.github.com';
@@ -142,6 +144,11 @@ export default class ZeravoDesktopExtension extends Extension {
                 return Clutter.EVENT_PROPAGATE;
             }),
         ]);
+
+        GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._initQuickSettings();
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _trackWindow(win) {
@@ -707,7 +714,73 @@ export default class ZeravoDesktopExtension extends Extension {
         }
     }
 
+    _initQuickSettings() {
+        try {
+            const qs = Main.panel.statusArea.quickSettings;
+            if (!qs || this._qsIndicator)
+                return;
+
+            const indicator = new QuickSettings.SystemIndicator();
+
+            // Add Screen Brightness slider when hardware backlight slider is absent (desktops / VMs)
+            const nativeBrightnessVisible = qs._brightness?.quickSettingsItems?.some(i => i.visible);
+            if (!nativeBrightnessVisible) {
+                const bSlider = new QuickSettings.QuickSlider({
+                    iconName: 'display-brightness-symbolic',
+                });
+                bSlider.slider.accessible_name = 'Brilho da Tela';
+                bSlider.slider.value = 1.0;
+                this._brightnessTimer = 0;
+                bSlider.slider.connect('notify::value', () => {
+                    if (this._brightnessTimer) {
+                        GLib.source_remove(this._brightnessTimer);
+                        this._brightnessTimer = 0;
+                    }
+                    this._brightnessTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 60, () => {
+                        this._brightnessTimer = 0;
+                        const level = Math.max(0.30, Math.min(1.0, 0.30 + bSlider.slider.value * 0.70));
+                        GLib.spawn_command_line_async(
+                            `sh -c 'for out in $(xrandr --listmonitors 2>/dev/null | awk "NR>1{print \\$NF}"); do xrandr --output "$out" --brightness ${level.toFixed(2)} 2>/dev/null; done'`
+                        );
+                        return GLib.SOURCE_REMOVE;
+                    });
+                });
+                indicator.quickSettingsItems.push(bSlider);
+            }
+
+            // Quick toggle to open ZeravoOS Appearance
+            const appToggle = new QuickSettings.QuickToggle({
+                title: 'Appearance',
+                subtitle: 'Layouts & Efeitos',
+                iconName: 'preferences-desktop-theme-symbolic',
+                toggleMode: false,
+            });
+            appToggle.connect('clicked', () => {
+                try {
+                    qs.menu.close();
+                    GLib.spawn_command_line_async('/usr/local/bin/zeravos-appearance');
+                } catch (_e) {}
+            });
+            indicator.quickSettingsItems.push(appToggle);
+
+            qs.addExternalIndicator(indicator);
+            this._qsIndicator = indicator;
+        } catch (_e) {
+        }
+    }
+
     disable() {
+        if (this._brightnessTimer) {
+            GLib.source_remove(this._brightnessTimer);
+            this._brightnessTimer = 0;
+        }
+        if (this._qsIndicator) {
+            try {
+                this._qsIndicator.quickSettingsItems.forEach(item => item.destroy());
+                this._qsIndicator.destroy();
+            } catch (_e) {}
+            this._qsIndicator = null;
+        }
         if (this._hoverTimer) {
             GLib.source_remove(this._hoverTimer);
             this._hoverTimer = 0;
