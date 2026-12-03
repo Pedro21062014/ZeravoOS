@@ -91,6 +91,22 @@ class AppearanceWindow(Adw.ApplicationWindow):
         p3 = stack.add_titled(self._build_fonts_dock_page(), "fonts", "Fontes & Dock")
         p3.set_icon_name("preferences-desktop-font-symbolic")
 
+        self._iface_settings = Gio.Settings.new("org.gnome.desktop.interface")
+        self._iface_settings.connect("changed::color-scheme", lambda _s, _k: self._update_theme_buttons())
+        self._update_theme_buttons()
+
+    def _update_theme_buttons(self):
+        if not hasattr(self, "btn_dark") or not hasattr(self, "btn_light"):
+            return
+        scheme = self._iface_settings.get_string("color-scheme") or "prefer-dark"
+        is_dark = "dark" in scheme
+        if is_dark:
+            self.btn_dark.add_css_class("suggested-action")
+            self.btn_light.remove_css_class("suggested-action")
+        else:
+            self.btn_light.add_css_class("suggested-action")
+            self.btn_dark.remove_css_class("suggested-action")
+
     def _toast(self, msg):
         self.toast_overlay.add_toast(Adw.Toast.new(msg))
 
@@ -165,17 +181,16 @@ class AppearanceWindow(Adw.ApplicationWindow):
         mode_row = Adw.ActionRow(title="Estilo de Cor")
         mode_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, valign=Gtk.Align.CENTER)
 
-        btn_dark = Gtk.Button(label="Modo Escuro (Dark)")
-        btn_dark.add_css_class("pill")
-        btn_dark.add_css_class("suggested-action")
-        btn_dark.connect("clicked", lambda _b: self.apply_theme("dark"))
+        self.btn_dark = Gtk.Button(label="Modo Escuro (Dark)")
+        self.btn_dark.add_css_class("pill")
+        self.btn_dark.connect("clicked", lambda _b: self.apply_theme("dark"))
 
-        btn_light = Gtk.Button(label="Modo Claro (Light)")
-        btn_light.add_css_class("pill")
-        btn_light.connect("clicked", lambda _b: self.apply_theme("light"))
+        self.btn_light = Gtk.Button(label="Modo Claro (Light)")
+        self.btn_light.add_css_class("pill")
+        self.btn_light.connect("clicked", lambda _b: self.apply_theme("light"))
 
-        mode_box.append(btn_dark)
-        mode_box.append(btn_light)
+        mode_box.append(self.btn_dark)
+        mode_box.append(self.btn_light)
         mode_row.add_suffix(mode_box)
         mode_group.add(mode_row)
 

@@ -123,6 +123,7 @@ apt-get install -y --no-install-recommends \
     gnome-tweaks \
     gnome-shell-extensions \
     gnome-shell-extension-ubuntu-dock \
+    gnome-shell-extension-ubuntu-tiling-assistant \
     gnome-shell-extension-appindicator \
     xdg-desktop-portal-gnome \
     xdg-desktop-portal-gtk \
@@ -282,6 +283,11 @@ cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$CHROOT/usr/share/icons/h
 cp "$REPO_DIR/assets/icons/zeravos-appearance.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg"
 sed -e 's/^Icon=.*/Icon=zeravos-file-explorer/' \
     "$CHROOT/usr/share/applications/org.gnome.Nautilus.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Nautilus.desktop"
+if [ -f "$CHROOT/usr/share/icons/hicolor/scalable/apps/org.gnome.Software.svg" ] && [ -f "$CHROOT/usr/share/applications/org.gnome.Software.desktop" ]; then
+    cp "$CHROOT/usr/share/icons/hicolor/scalable/apps/org.gnome.Software.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-software.svg"
+    sed -e 's/^Icon=.*/Icon=zeravos-software/' \
+        "$CHROOT/usr/share/applications/org.gnome.Software.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Software.desktop"
+fi
 chroot "$CHROOT" gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
 chroot "$CHROOT" update-desktop-database /usr/local/share/applications || true
 

@@ -2,8 +2,14 @@
 // 1. Starts on the desktop with the Dock visible instead of the Activities overview.
 // 2. Ensures only ONE dock (dash2dock-lite OR ubuntu-dock) is active at a time.
 // 3. Keeps Dock / bottom bar, GTK, Icons, and Shell theme synced with system color-scheme.
+// 4. Syncs meta_window icon_geometry to Dash2Dock icons so Magic Lamp always animates to the right spot.
+// 5. Shows Windows-style clickable window thumbnail previews on Dock icon hover.
+import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import Mtk from 'gi://Mtk';
+import Pango from 'gi://Pango';
+import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
@@ -15,6 +21,14 @@ export default class ZeravoDesktopExtension extends Extension {
     enable() {
         this._syncingTheme = false;
         this._switchingDock = false;
+        this._signals = [];
+        this._winSignals = [];
+        this._hoverTimer = 0;
+        this._hideTimer = 0;
+        this._geomTimer = 0;
+        this._hoveredItem = null;
+        this._previewBox = null;
+        this._previewAppId = null;
 
         if (Main.layoutManager._startingUp) {
             this._realHasOverview = Main.sessionMode.hasOverview;
@@ -23,6 +37,7 @@ export default class ZeravoDesktopExtension extends Extension {
                 Main.sessionMode.hasOverview = this._realHasOverview;
                 Main.layoutManager.disconnect(this._startupId);
                 this._startupId = 0;
+                this._updateAllIconGeometries();
             });
         }
 
@@ -34,10 +49,13 @@ export default class ZeravoDesktopExtension extends Extension {
                 this._disableOtherDock(D2D_UUID);
             } else if (ext.uuid === D2D_UUID) {
                 this._disableOtherDock(UBD_UUID);
+                GLib.timeout_add(GLib.PRIORITY_DEFAULT, 600, () => {
+                    this._updateAllIconGeometries();
+                    return GLib.SOURCE_REMOVE;
+                });
             }
         });
 
-        // If both happen to be active at startup, keep dash2dock-lite and disable ubuntu-dock
         const d2dExt = Main.extensionManager.lookup(D2D_UUID);
         const ubdExt = Main.extensionManager.lookup(UBD_UUID);
         if (d2dExt?.state === STATE_ACTIVE && ubdExt?.state === STATE_ACTIVE) {
@@ -50,6 +68,452 @@ export default class ZeravoDesktopExtension extends Extension {
             this._syncSystemTheme();
         });
         this._syncSystemTheme();
+
+        // Keep window icon geometry updated for Magic Lamp minimize/unminimize
+        this._d2dSettings = this._trySettings('org.gnome.shell.extensions.dash2dock-lite');
+        if (this._d2dSettings) {
+            this._signals.push([
+                this._d2dSettings,
+                this._d2dSettings.connect('changed', () => {
+                    this._scheduleGeometryUpdate();
+                }),
+            ]);
+        }
+
+        this._signals.push([
+            global.display,
+            global.display.connect('window-created', (_d, win) => {
+                this._trackWindow(win);
+                this._scheduleGeometryUpdate();
+            }),
+        ]);
+        this._signals.push([
+            global.display,
+            global.display.connect('notify::focus-window', () => {
+                this._updateAllIconGeometries();
+            }),
+        ]);
+        this._signals.push([
+            global.window_manager,
+            global.window_manager.connect('minimize', (_wm, actor) => {
+                if (actor?.meta_window)
+                    this._updateWindowGeometry(actor.meta_window);
+                this._hidePreviewImmediate();
+            }),
+        ]);
+        this._signals.push([
+            global.window_manager,
+            global.window_manager.connect('map', () => {
+                this._scheduleGeometryUpdate();
+            }),
+        ]);
+
+        // Track existing windows
+        for (const actor of global.get_window_actors()) {
+            if (actor?.meta_window)
+                this._trackWindow(actor.meta_window);
+        }
+        this._scheduleGeometryUpdate();
+
+        // Hover preview on Dash2Dock icons
+        this._signals.push([
+            global.stage,
+            global.stage.connect('captured-event', (_stage, event) => {
+                if (event.type() === Clutter.EventType.MOTION) {
+                    const [x, y] = event.get_coords();
+                    this._onPointerMove(x, y);
+                } else if (event.type() === Clutter.EventType.BUTTON_PRESS) {
+                    if (this._previewBox && this._previewBox.visible) {
+                        const [x, y] = event.get_coords();
+                        if (!this._isPointInActor(x, y, this._previewBox))
+                            this._hidePreviewImmediate();
+                    }
+                }
+                return Clutter.EVENT_PROPAGATE;
+            }),
+        ]);
+    }
+
+    _trackWindow(win) {
+        if (!win)
+            return;
+        const id = win.connect('position-changed', () => {
+            // Keep geometry fresh when windows move/tile
+            this._updateWindowGeometry(win);
+        });
+        const unm = win.connect('unmanaged', () => {
+            this._winSignals = this._winSignals.filter(entry => {
+                if (entry[0] === win) {
+                    try { win.disconnect(entry[1]); } catch (_e) {}
+                    return false;
+                }
+                return true;
+            });
+        });
+        this._winSignals.push([win, id], [win, unm]);
+    }
+
+    _scheduleGeometryUpdate() {
+        if (this._geomTimer) {
+            GLib.source_remove(this._geomTimer);
+            this._geomTimer = 0;
+        }
+        this._geomTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+            this._geomTimer = 0;
+            this._updateAllIconGeometries();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _getD2DDockItems() {
+        try {
+            const ext = Main.extensionManager.lookup(D2D_UUID);
+            const docks = ext?.stateObj?.docks;
+            if (!docks || !docks.length)
+                return [];
+            const items = [];
+            for (const dock of docks) {
+                const icons = dock?._icons || [];
+                for (const c of icons) {
+                    const app = c?._appwell?.app || c?._app || c?.app;
+                    if (app)
+                        items.push({item: c, app, dock});
+                }
+            }
+            return items;
+        } catch (_e) {
+            return [];
+        }
+    }
+
+    _getFallbackDockRect(monitorIndex) {
+        const monitor = Main.layoutManager.monitors[monitorIndex] || Main.layoutManager.primaryMonitor;
+        if (!monitor)
+            return new Mtk.Rectangle({x: 600, y: 760, width: 48, height: 48});
+        let loc = 0;
+        try {
+            if (this._d2dSettings)
+                loc = this._d2dSettings.get_int('dock-location');
+        } catch (_e) {}
+        if (loc === 1) {
+            // Left
+            return new Mtk.Rectangle({
+                x: monitor.x + 8,
+                y: monitor.y + Math.floor(monitor.height / 2) - 24,
+                width: 48,
+                height: 48,
+            });
+        }
+        if (loc === 2) {
+            // Right
+            return new Mtk.Rectangle({
+                x: monitor.x + monitor.width - 56,
+                y: monitor.y + Math.floor(monitor.height / 2) - 24,
+                width: 48,
+                height: 48,
+            });
+        }
+        if (loc === 3) {
+            // Top
+            return new Mtk.Rectangle({
+                x: monitor.x + Math.floor(monitor.width / 2) - 24,
+                y: monitor.y + 8,
+                width: 48,
+                height: 48,
+            });
+        }
+        // Bottom (default for macOS & Windows 11)
+        return new Mtk.Rectangle({
+            x: monitor.x + Math.floor(monitor.width / 2) - 24,
+            y: monitor.y + monitor.height - 56,
+            width: 48,
+            height: 48,
+        });
+    }
+
+    _updateWindowGeometry(win) {
+        if (!win || win.skip_taskbar)
+            return;
+        try {
+            const d2dExt = Main.extensionManager.lookup(D2D_UUID);
+            if (!d2dExt || d2dExt.state !== STATE_ACTIVE)
+                return;
+
+            const items = this._getD2DDockItems();
+            const winPid = win.get_pid();
+            const winWmClass = (win.get_wm_class() || '').toLowerCase();
+
+            let match = null;
+            for (const entry of items) {
+                const appWins = entry.app.get_windows ? entry.app.get_windows() : [];
+                if (appWins.includes(win)) {
+                    match = entry;
+                    break;
+                }
+            }
+            if (!match && winPid) {
+                for (const entry of items) {
+                    const pids = entry.app.get_pids ? entry.app.get_pids() : [];
+                    if (pids.includes(winPid)) {
+                        match = entry;
+                        break;
+                    }
+                }
+            }
+            if (!match && winWmClass) {
+                for (const entry of items) {
+                    const id = (entry.app.get_id ? entry.app.get_id() : '').toLowerCase();
+                    if (id && id.includes(winWmClass)) {
+                        match = entry;
+                        break;
+                    }
+                }
+            }
+
+            let rect = null;
+            if (match) {
+                const targetActor = match.item._icon || match.item;
+                const [px, py] = targetActor.get_transformed_position();
+                const [pw, ph] = targetActor.get_transformed_size();
+                if (pw > 0 && ph > 0 && (px !== 0 || py !== 0)) {
+                    rect = new Mtk.Rectangle({
+                        x: Math.round(px),
+                        y: Math.round(py),
+                        width: Math.round(pw),
+                        height: Math.round(ph),
+                    });
+                }
+            }
+
+            if (!rect)
+                rect = this._getFallbackDockRect(win.get_monitor());
+
+            win.set_icon_geometry(rect);
+        } catch (_e) {
+        }
+    }
+
+    _updateAllIconGeometries() {
+        for (const actor of global.get_window_actors()) {
+            if (actor?.meta_window)
+                this._updateWindowGeometry(actor.meta_window);
+        }
+    }
+
+    _isPointInActor(px, py, actor) {
+        if (!actor || !actor.visible)
+            return false;
+        try {
+            const [ax, ay] = actor.get_transformed_position();
+            const [aw, ah] = actor.get_transformed_size();
+            return px >= ax && px <= ax + aw && py >= ay && py <= ay + ah;
+        } catch (_e) {
+            return false;
+        }
+    }
+
+    _onPointerMove(px, py) {
+        // Keep popup alive while pointer is inside it
+        if (this._previewBox && this._previewBox.visible && this._isPointInActor(px, py, this._previewBox)) {
+            if (this._hideTimer) {
+                GLib.source_remove(this._hideTimer);
+                this._hideTimer = 0;
+            }
+            return;
+        }
+
+        const items = this._getD2DDockItems();
+        let hit = null;
+        for (const entry of items) {
+            const targetActor = entry.item._icon || entry.item;
+            if (this._isPointInActor(px, py, targetActor)) {
+                hit = entry;
+                break;
+            }
+        }
+
+        if (hit) {
+            if (this._hideTimer) {
+                GLib.source_remove(this._hideTimer);
+                this._hideTimer = 0;
+            }
+            const appId = hit.app.get_id ? hit.app.get_id() : hit.app.get_name();
+            if (this._hoveredItem !== hit.item) {
+                this._hoveredItem = hit.item;
+                if (this._hoverTimer) {
+                    GLib.source_remove(this._hoverTimer);
+                    this._hoverTimer = 0;
+                }
+                this._hoverTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 420, () => {
+                    this._hoverTimer = 0;
+                    this._showWindowPreview(hit);
+                    return GLib.SOURCE_REMOVE;
+                });
+            } else if (this._previewBox && this._previewBox.visible && this._previewAppId !== appId) {
+                this._showWindowPreview(hit);
+            }
+        } else {
+            this._hoveredItem = null;
+            if (this._hoverTimer) {
+                GLib.source_remove(this._hoverTimer);
+                this._hoverTimer = 0;
+            }
+            if (this._previewBox && this._previewBox.visible && !this._hideTimer) {
+                this._hideTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 220, () => {
+                    this._hideTimer = 0;
+                    this._hidePreviewImmediate();
+                    return GLib.SOURCE_REMOVE;
+                });
+            }
+        }
+    }
+
+    _showWindowPreview(hit) {
+        try {
+            const app = hit.app;
+            const wins = (app.get_windows ? app.get_windows() : []).filter(w => !w.skip_taskbar);
+            if (!wins.length) {
+                this._hidePreviewImmediate();
+                return;
+            }
+
+            this._hidePreviewImmediate();
+            this._previewAppId = app.get_id ? app.get_id() : app.get_name();
+
+            const isDark = (this._ifaceSettings?.get_string('color-scheme') || 'prefer-dark').includes('dark');
+            const bgStyle = isDark
+                ? 'background-color: rgba(24, 26, 33, 0.92); border: 1px solid rgba(255,255,255,0.14); color: #f3f4f6;'
+                : 'background-color: rgba(248, 249, 252, 0.94); border: 1px solid rgba(0,0,0,0.12); color: #111827;';
+            const cardBg = isDark
+                ? 'background-color: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);'
+                : 'background-color: rgba(0,0,0,0.04); border: 1px solid rgba(0,0,0,0.08);';
+
+            this._previewBox = new St.BoxLayout({
+                vertical: false,
+                reactive: true,
+                style: `${bgStyle} border-radius: 14px; padding: 10px; spacing: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);`,
+            });
+
+            const shownWins = wins.slice(0, 4);
+            for (const win of shownWins) {
+                const actor = win.get_compositor_private();
+                const cardBtn = new St.Button({
+                    reactive: true,
+                    can_focus: true,
+                    style: `${cardBg} border-radius: 10px; padding: 8px;`,
+                });
+
+                const cardInner = new St.BoxLayout({
+                    vertical: true,
+                    style: 'spacing: 6px;',
+                });
+
+                // Header row: title + close button
+                const headerRow = new St.BoxLayout({
+                    vertical: false,
+                    style: 'spacing: 6px; width: 196px;',
+                });
+                const titleLbl = new St.Label({
+                    text: win.get_title() || app.get_name() || 'Janela',
+                    x_expand: true,
+                    y_align: Clutter.ActorAlign.CENTER,
+                    style: 'font-size: 11px; font-weight: 600;',
+                });
+                titleLbl.clutter_text.set_ellipsize(Pango.EllipsizeMode.END);
+                headerRow.add_child(titleLbl);
+
+                const closeBtn = new St.Button({
+                    label: '×',
+                    reactive: true,
+                    style: 'font-size: 13px; font-weight: bold; padding: 0 5px; border-radius: 6px;',
+                });
+                closeBtn.connect('clicked', () => {
+                    try { win.delete(global.get_current_time()); } catch (_e) {}
+                    this._hidePreviewImmediate();
+                });
+                headerRow.add_child(closeBtn);
+                cardInner.add_child(headerRow);
+
+                // Live thumbnail clone
+                const thumbW = 196;
+                const thumbH = 116;
+                const thumbWrap = new St.Widget({
+                    width: thumbW,
+                    height: thumbH,
+                    clip_to_allocation: true,
+                    style: 'border-radius: 7px; background-color: rgba(0,0,0,0.22);',
+                });
+
+                if (actor && actor.width > 0 && actor.height > 0) {
+                    const scale = Math.min(thumbW / actor.width, thumbH / actor.height);
+                    const clone = new Clutter.Clone({
+                        source: actor,
+                        width: Math.round(actor.width * scale),
+                        height: Math.round(actor.height * scale),
+                    });
+                    clone.set_position(
+                        Math.round((thumbW - clone.width) / 2),
+                        Math.round((thumbH - clone.height) / 2)
+                    );
+                    thumbWrap.add_child(clone);
+                }
+
+                cardInner.add_child(thumbWrap);
+                cardBtn.set_child(cardInner);
+                cardBtn.connect('clicked', () => {
+                    this._hidePreviewImmediate();
+                    Main.activateWindow(win);
+                });
+
+                this._previewBox.add_child(cardBtn);
+            }
+
+            Main.uiGroup.add_child(this._previewBox);
+
+            // Position relative to the hovered dock icon
+            const targetActor = hit.item._icon || hit.item;
+            const [ix, iy] = targetActor.get_transformed_position();
+            const [iw, ih] = targetActor.get_transformed_size();
+            const [, natW] = this._previewBox.get_preferred_width(-1);
+            const [, natH] = this._previewBox.get_preferred_height(-1);
+
+            const monitor = Main.layoutManager.primaryMonitor || Main.layoutManager.monitors[0];
+            let loc = 0;
+            try {
+                if (this._d2dSettings)
+                    loc = this._d2dSettings.get_int('dock-location');
+            } catch (_e) {}
+
+            let px, py;
+            if (loc === 1) {
+                // Left dock -> place to the right of icon
+                px = ix + iw + 14;
+                py = iy + ih / 2 - natH / 2;
+            } else {
+                // Bottom dock -> place above icon
+                px = ix + iw / 2 - natW / 2;
+                py = iy - natH - 16;
+            }
+
+            if (monitor) {
+                px = Math.max(monitor.x + 12, Math.min(px, monitor.x + monitor.width - natW - 12));
+                py = Math.max(monitor.y + 36, Math.min(py, monitor.y + monitor.height - natH - 12));
+            }
+            this._previewBox.set_position(Math.round(px), Math.round(py));
+        } catch (_e) {
+            this._hidePreviewImmediate();
+        }
+    }
+
+    _hidePreviewImmediate() {
+        if (this._previewBox) {
+            try {
+                Main.uiGroup.remove_child(this._previewBox);
+                this._previewBox.destroy();
+            } catch (_e) {}
+            this._previewBox = null;
+        }
+        this._previewAppId = null;
     }
 
     _disableOtherDock(uuid) {
@@ -132,6 +596,20 @@ export default class ZeravoDesktopExtension extends Extension {
     }
 
     disable() {
+        if (this._hoverTimer) {
+            GLib.source_remove(this._hoverTimer);
+            this._hoverTimer = 0;
+        }
+        if (this._hideTimer) {
+            GLib.source_remove(this._hideTimer);
+            this._hideTimer = 0;
+        }
+        if (this._geomTimer) {
+            GLib.source_remove(this._geomTimer);
+            this._geomTimer = 0;
+        }
+        this._hidePreviewImmediate();
+
         if (this._startupId) {
             Main.sessionMode.hasOverview = this._realHasOverview;
             Main.layoutManager.disconnect(this._startupId);
@@ -145,6 +623,15 @@ export default class ZeravoDesktopExtension extends Extension {
             this._ifaceSettings.disconnect(this._colorSchemeId);
             this._colorSchemeId = 0;
         }
+        for (const [obj, id] of this._signals) {
+            try { obj.disconnect(id); } catch (_e) {}
+        }
+        this._signals = [];
+        for (const [win, id] of this._winSignals) {
+            try { win.disconnect(id); } catch (_e) {}
+        }
+        this._winSignals = [];
         this._ifaceSettings = null;
+        this._d2dSettings = null;
     }
 }
