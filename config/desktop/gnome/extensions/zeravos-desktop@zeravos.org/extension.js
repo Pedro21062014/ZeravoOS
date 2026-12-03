@@ -8,6 +8,7 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 import Mtk from 'gi://Mtk';
 import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
@@ -35,6 +36,13 @@ export default class ZeravoDesktopExtension extends Extension {
         this._previewAppId = null;
         this._peekClone = null;
         this._dimmedActors = [];
+        this._snapBox = null;
+        this._snapActions = [];
+        this._snapHoverWin = null;
+        this._snapHoverTicks = 0;
+        this._snapHideTicks = 0;
+        this._snapPollTimer = 0;
+        this._wmPrefs = this._trySettings('org.gnome.desktop.wm.preferences');
 
         if (Main.layoutManager._startingUp) {
             this._realHasOverview = Main.sessionMode.hasOverview;
@@ -136,8 +144,18 @@ export default class ZeravoDesktopExtension extends Extension {
                     const [x, y] = event.get_coords();
                     this._onPointerMove(x, y);
                 } else if (event.type() === Clutter.EventType.BUTTON_PRESS) {
+                    const [x, y] = event.get_coords();
+                    if (this._snapBox && this._snapBox.visible) {
+                        for (const act of (this._snapActions || [])) {
+                            if (this._isPointInActor(x, y, act.actor)) {
+                                act.fn();
+                                return Clutter.EVENT_STOP;
+                            }
+                        }
+                        if (!this._isPointInActor(x, y, this._snapBox))
+                            this._hideSnapLayouts();
+                    }
                     if (this._previewBox && this._previewBox.visible) {
-                        const [x, y] = event.get_coords();
                         for (const act of (this._previewActions || [])) {
                             if (this._isPointInActor(x, y, act.actor)) {
                                 act.fn();
@@ -151,6 +169,12 @@ export default class ZeravoDesktopExtension extends Extension {
                 return Clutter.EVENT_PROPAGATE;
             }),
         ]);
+
+        // Poll pointer over Maximize button for Windows 11-style Snap Layouts popup
+        this._snapPollTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
+            this._pollMaximizeHover();
+            return GLib.SOURCE_CONTINUE;
+        });
 
         GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._initQuickSettings();
@@ -659,6 +683,207 @@ export default class ZeravoDesktopExtension extends Extension {
         this._previewAppId = null;
     }
 
+    _pollMaximizeHover() {
+        try {
+            if (Main.overview.visible) {
+                this._hideSnapLayouts();
+                return;
+            }
+            const [px, py, mods] = global.get_pointer();
+            // Do not trigger while dragging/pressing a mouse button
+            if (mods & (Clutter.ModifierType.BUTTON1_MASK | Clutter.ModifierType.BUTTON3_MASK)) {
+                this._snapHoverTicks = 0;
+                return;
+            }
+
+            // Keep Snap Layouts popup open while pointer is inside it
+            if (this._snapBox && this._snapBox.visible && this._isPointInActor(px, py, this._snapBox)) {
+                this._snapHideTicks = 0;
+                return;
+            }
+
+            // Find topmost normal window under (px, py)
+            const ws = global.workspace_manager.get_active_workspace();
+            const wins = global.display.sort_windows_by_stacking(ws.list_windows()).reverse();
+            let hitWin = null;
+            let btnLayout = ':minimize,maximize,close';
+            try {
+                if (this._wmPrefs)
+                    btnLayout = this._wmPrefs.get_string('button-layout') || btnLayout;
+            } catch (_e) {}
+            const isLeftButtons = btnLayout.indexOf('maximize') !== -1 &&
+                (btnLayout.indexOf(':') === -1 || btnLayout.indexOf('maximize') < btnLayout.indexOf(':'));
+
+            for (const w of wins) {
+                if (!w || w.minimized || w.skip_taskbar || w.get_window_type() !== Meta.WindowType.NORMAL)
+                    continue;
+                const r = w.get_frame_rect();
+                if (px >= r.x && px <= r.x + r.width && py >= r.y && py <= r.y + r.height) {
+                    // Topmost window at pointer: check if pointer is over Maximize button in titlebar
+                    if (py >= r.y && py <= r.y + 44) {
+                        const inMaxBtn = isLeftButtons
+                            ? (px >= r.x + 44 && px <= r.x + 92)
+                            : (px >= r.x + r.width - 96 && px <= r.x + r.width - 38);
+                        if (inMaxBtn && w.can_maximize && w.can_maximize())
+                            hitWin = w;
+                    }
+                    break;
+                }
+            }
+
+            if (hitWin) {
+                this._snapHideTicks = 0;
+                if (this._snapHoverWin === hitWin) {
+                    this._snapHoverTicks += 1;
+                    if (this._snapHoverTicks === 4 && (!this._snapBox || !this._snapBox.visible)) {
+                        const r = hitWin.get_frame_rect();
+                        this._showSnapLayouts(hitWin, px, r.y + 40);
+                    }
+                } else {
+                    this._snapHoverWin = hitWin;
+                    this._snapHoverTicks = 1;
+                }
+            } else {
+                this._snapHoverWin = null;
+                this._snapHoverTicks = 0;
+                if (this._snapBox && this._snapBox.visible) {
+                    this._snapHideTicks += 1;
+                    if (this._snapHideTicks >= 3)
+                        this._hideSnapLayouts();
+                }
+            }
+        } catch (_e) {
+        }
+    }
+
+    _showSnapLayouts(win, anchorX, anchorY) {
+        this._hideSnapLayouts();
+        try {
+            const isDark = (this._ifaceSettings?.get_string('color-scheme') || 'prefer-dark').includes('dark');
+            const bgStyle = isDark
+                ? 'background-color: rgba(24, 26, 34, 0.95); border: 1px solid rgba(255,255,255,0.16); color: #f3f4f6;'
+                : 'background-color: rgba(248, 249, 252, 0.96); border: 1px solid rgba(0,0,0,0.14); color: #111827;';
+            const zoneIdle = isDark
+                ? 'background-color: rgba(255,255,255,0.13); border: 1px solid rgba(255,255,255,0.22); border-radius: 5px;'
+                : 'background-color: rgba(0,0,0,0.08); border: 1px solid rgba(0,0,0,0.16); border-radius: 5px;';
+            const zoneHover = 'background-color: rgba(10, 132, 255, 0.82); border: 1px solid #60a5fa; border-radius: 5px;';
+
+            this._snapBox = new St.BoxLayout({
+                vertical: true,
+                reactive: true,
+                style: `${bgStyle} border-radius: 14px; padding: 12px; spacing: 8px; box-shadow: 0 12px 32px rgba(0,0,0,0.45);`,
+            });
+
+            const headerLbl = new St.Label({
+                text: 'Dividir Tela',
+                style: 'font-size: 11px; font-weight: 700; opacity: 0.78;',
+            });
+            this._snapBox.add_child(headerLbl);
+
+            // 4 Windows 11-style Snap Layout templates (zones in fractional [fx, fy, fw, fh])
+            const templates = [
+                // 50 / 50
+                [[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]],
+                // 66 / 34
+                [[0, 0, 0.66, 1], [0.66, 0, 0.34, 1]],
+                // 50 left + 2x25 right
+                [[0, 0, 0.5, 1], [0.5, 0, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]],
+                // 4 quadrants (2x2)
+                [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]],
+            ];
+
+            const tplW = 92;
+            const tplH = 56;
+            const gap = 3;
+
+            for (let rowIdx = 0; rowIdx < 2; rowIdx++) {
+                const rowBox = new St.BoxLayout({vertical: false, style: 'spacing: 10px;'});
+                for (let colIdx = 0; colIdx < 2; colIdx++) {
+                    const zones = templates[rowIdx * 2 + colIdx];
+                    const tpl = new St.Widget({width: tplW, height: tplH, reactive: true});
+                    for (const [fx, fy, fw, fh] of zones) {
+                        const zx = Math.round(fx * tplW) + gap;
+                        const zy = Math.round(fy * tplH) + gap;
+                        const zw = Math.max(10, Math.round(fw * tplW) - gap * 2);
+                        const zh = Math.max(10, Math.round(fh * tplH) - gap * 2);
+                        const zBtn = new St.Button({
+                            reactive: true,
+                            can_focus: true,
+                            x: zx,
+                            y: zy,
+                            width: zw,
+                            height: zh,
+                            style: zoneIdle,
+                        });
+                        zBtn.connect('enter-event', () => { zBtn.style = zoneHover; });
+                        zBtn.connect('leave-event', () => { zBtn.style = zoneIdle; });
+                        const doSnap = () => {
+                            this._hideSnapLayouts();
+                            this._snapWindowToZone(win, fx, fy, fw, fh);
+                        };
+                        zBtn.connect('clicked', doSnap);
+                        this._snapActions.push({actor: zBtn, fn: doSnap});
+                        tpl.add_child(zBtn);
+                    }
+                    rowBox.add_child(tpl);
+                }
+                this._snapBox.add_child(rowBox);
+            }
+
+            Main.layoutManager.addChrome(this._snapBox, {
+                affectsInputRegion: true,
+                affectsStruts: false,
+                trackFullscreen: false,
+            });
+
+            const [, natW] = this._snapBox.get_preferred_width(-1);
+            const [, natH] = this._snapBox.get_preferred_height(-1);
+            const monitor = Main.layoutManager.monitors[win.get_monitor()] || Main.layoutManager.primaryMonitor;
+            let px = Math.round(anchorX - natW / 2);
+            let py = Math.round(anchorY + 6);
+            if (monitor) {
+                px = Math.max(monitor.x + 12, Math.min(px, monitor.x + monitor.width - natW - 12));
+                py = Math.max(monitor.y + 34, Math.min(py, monitor.y + monitor.height - natH - 12));
+            }
+            this._snapBox.set_position(px, py);
+            if (Main.layoutManager._queueUpdateRegions)
+                Main.layoutManager._queueUpdateRegions();
+        } catch (_e) {
+            this._hideSnapLayouts();
+        }
+    }
+
+    _snapWindowToZone(win, fx, fy, fw, fh) {
+        try {
+            const monIdx = win.get_monitor();
+            const wa = Main.layoutManager.getWorkAreaForMonitor(monIdx);
+            if (!wa)
+                return;
+            if (win.get_maximized && win.get_maximized())
+                win.unmaximize(Meta.MaximizeFlags.BOTH);
+            const tx = Math.round(wa.x + wa.width * fx);
+            const ty = Math.round(wa.y + wa.height * fy);
+            const tw = Math.round(wa.width * fw);
+            const th = Math.round(wa.height * fh);
+            win.move_resize_frame(true, tx, ty, tw, th);
+            Main.activateWindow(win);
+            this._scheduleGeometryUpdate();
+        } catch (_e) {
+        }
+    }
+
+    _hideSnapLayouts() {
+        this._snapActions = [];
+        this._snapHideTicks = 0;
+        if (this._snapBox) {
+            try {
+                Main.layoutManager.removeChrome(this._snapBox);
+                this._snapBox.destroy();
+            } catch (_e) {}
+            this._snapBox = null;
+        }
+    }
+
     _disableOtherDock(uuid) {
         const target = Main.extensionManager.lookup(uuid);
         if (!target || target.state !== STATE_ACTIVE)
@@ -821,6 +1046,12 @@ export default class ZeravoDesktopExtension extends Extension {
     }
 
     disable() {
+        if (this._snapPollTimer) {
+            GLib.source_remove(this._snapPollTimer);
+            this._snapPollTimer = 0;
+        }
+        this._hideSnapLayouts();
+        this._wmPrefs = null;
         if (this._brightnessTimer) {
             GLib.source_remove(this._brightnessTimer);
             this._brightnessTimer = 0;
