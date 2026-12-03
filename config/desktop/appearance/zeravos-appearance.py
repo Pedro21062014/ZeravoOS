@@ -101,10 +101,12 @@ class AppearanceWindow(Adw.ApplicationWindow):
             mode = "dark" if "dark" in scheme else "light"
         d2d = "org.gnome.shell.extensions.dash2dock-lite"
         if mode == "dark":
-            gset(d2d, "background-color", "(0.10, 0.10, 0.13, 0.72)")
-            gset(d2d, "running-indicator-color", "(1.0, 1.0, 1.0, 0.90)")
+            gset(d2d, "background-color", "(0.10, 0.10, 0.13, 0.76)")
+            gset(d2d, "border-color", "(1.0, 1.0, 1.0, 0.14)")
+            gset(d2d, "running-indicator-color", "(1.0, 1.0, 1.0, 0.92)")
         else:
-            gset(d2d, "background-color", "(0.95, 0.95, 0.97, 0.78)")
+            gset(d2d, "background-color", "(0.94, 0.95, 0.97, 0.84)")
+            gset(d2d, "border-color", "(0.0, 0.0, 0.0, 0.12)")
             gset(d2d, "running-indicator-color", "(0.12, 0.12, 0.15, 0.90)")
 
     def _build_layouts_page(self):
@@ -331,11 +333,17 @@ class AppearanceWindow(Adw.ApplicationWindow):
             else:
                 btn.remove_css_class("active-card")
 
+        # Ensure only dash2dock-lite is active (never two docks at once)
+        subprocess.run(["gnome-extensions", "disable", "ubuntu-dock@ubuntu.com"], check=False)
+        subprocess.run(["gnome-extensions", "enable", "dash2dock-lite@icedman.github.com"], check=False)
+
         if layout == "macos":
             gset(d2d, "dock-location", "0")
             gset(d2d, "panel-mode", "false")
             gset(d2d, "apps-icon-front", "false")
             gset(d2d, "animate-icons", "true")
+            gset(d2d, "animate-icons-unmute", "true")
+            gset(d2d, "open-app-animation", "true")
             gset(d2d, "animation-magnify", "0.45")
             gset(d2d, "animation-rise", "0.35")
             gset(wm, "button-layout", "close,minimize,maximize:")
@@ -343,15 +351,21 @@ class AppearanceWindow(Adw.ApplicationWindow):
             gset(d2d, "dock-location", "0")
             gset(d2d, "panel-mode", "true")
             gset(d2d, "apps-icon-front", "true")
-            gset(d2d, "animate-icons", "true")
-            gset(d2d, "animation-magnify", "0.20")
-            gset(d2d, "animation-rise", "0.10")
+            gset(d2d, "animate-icons", "false")
+            gset(d2d, "animate-icons-unmute", "false")
+            gset(d2d, "open-app-animation", "false")
+            gset(d2d, "animation-magnify", "0.0")
+            gset(d2d, "animation-rise", "0.0")
             gset(wm, "button-layout", ":minimize,maximize,close")
         elif layout == "ubuntu":
             gset(d2d, "dock-location", "1")
             gset(d2d, "panel-mode", "true")
             gset(d2d, "apps-icon-front", "false")
             gset(d2d, "animate-icons", "false")
+            gset(d2d, "animate-icons-unmute", "false")
+            gset(d2d, "open-app-animation", "false")
+            gset(d2d, "animation-magnify", "0.0")
+            gset(d2d, "animation-rise", "0.0")
             gset(wm, "button-layout", ":minimize,maximize,close")
 
         self._sync_dock_theme()
