@@ -546,7 +546,11 @@ export default class ZeravoDesktopExtension extends Extension {
                 this._previewBox.add_child(card);
             }
 
-            Main.uiGroup.add_child(this._previewBox);
+            Main.layoutManager.addChrome(this._previewBox, {
+                affectsInputRegion: true,
+                affectsStruts: false,
+                trackFullscreen: false,
+            });
 
             // Position relative to the hovered dock icon
             const targetActor = hit.item._icon || hit.item;
@@ -578,6 +582,8 @@ export default class ZeravoDesktopExtension extends Extension {
                 py = Math.max(monitor.y + 36, Math.min(py, monitor.y + monitor.height - natH - 12));
             }
             this._previewBox.set_position(Math.round(px), Math.round(py));
+            if (Main.layoutManager._queueUpdateRegions)
+                Main.layoutManager._queueUpdateRegions();
         } catch (_e) {
             this._hidePreviewImmediate();
         }
@@ -645,7 +651,7 @@ export default class ZeravoDesktopExtension extends Extension {
         this._stopPeek();
         if (this._previewBox) {
             try {
-                Main.uiGroup.remove_child(this._previewBox);
+                Main.layoutManager.removeChrome(this._previewBox);
                 this._previewBox.destroy();
             } catch (_e) {}
             this._previewBox = null;

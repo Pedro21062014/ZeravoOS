@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """
-ZeravoOS System Updater — Verifica atualizações do sistema ZeravoOS, baixa/instala e permite reiniciar.
+ZeravoOS System Updater — Busca novas versões oficiais do ZeravoOS nas Releases do GitHub,
+baixa e aplica as atualizações do sistema + pacotes base e permite reiniciar.
 """
 import json
 import os
+import re
 import shutil
 import subprocess
+import tarfile
+import tempfile
 import threading
 import urllib.request
 import gi
@@ -14,7 +18,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Gtk, Adw, GLib
 
-GITHUB_LATEST_API = "https://api.github.com/repos/Pedro21062014/ZeravoOS/releases/latest"
+GITHUB_REPO = "Pedro21062014/ZeravoOS"
+GITHUB_LATEST_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
 
 def read_local_version():
@@ -23,11 +28,24 @@ def read_local_version():
             try:
                 txt = open(p, encoding="utf-8").read()
                 for line in txt.splitlines():
-                    if line.startswith("ZERAVOS_VERSION=") or line.startswith("VERSION_ID="):
+                    if line.startswith("ZERAVOS_VERSION="):
                         return line.split("=", 1)[1].strip().strip('"')
             except Exception:
                 pass
-    return "24.04 LTS"
+    return "v2.2.0"
+
+
+def parse_semver(tag):
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", str(tag or ""))
+    if m:
+        return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+    return (0, 0, 0)
+
+
+def is_newer_release(remote_tag, local_ver):
+    if not remote_tag:
+        return False
+    return parse_semver(remote_tag) > parse_semver(local_ver)
 
 
 def run_privileged(cmd_list):
@@ -45,11 +63,15 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Atualização do Sistema ZeravoOS")
         self.set_icon_name("zeravos-system-updater")
-        self.set_default_size(660, 540)
+        self.set_default_size(680, 560)
         self.busy = False
         self.sys_updates = []
+        self.local_ver = read_local_version()
         self.latest_tag = None
+        self.latest_title = ""
         self.latest_notes = ""
+        self.tarball_url = None
+        self.has_release_update = False
 
         self.toast_overlay = Adw.ToastOverlay()
         self.set_content(self.toast_overlay)
@@ -70,7 +92,7 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         toolbar.add_top_bar(header)
 
         scroll = Gtk.ScrolledWindow()
-        clamp = Adw.Clamp(maximum_size=620, margin_top=22, margin_bottom=24, margin_start=18, margin_end=18)
+        clamp = Adw.Clamp(maximum_size=640, margin_top=22, margin_bottom=24, margin_start=18, margin_end=18)
         scroll.set_child(clamp)
         toolbar.set_content(scroll)
 
@@ -81,10 +103,10 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         hero_group = Adw.PreferencesGroup()
         self.hero_row = Adw.ActionRow(
             title="ZeravoOS 24.04 LTS (macOS Cupertino Edition)",
-            subtitle=f"Versão instalada: {read_local_version()}"
+            subtitle=f"Versão instalada: {self.local_ver}"
         )
         ico = Gtk.Image.new_from_icon_name("zeravos-system-updater")
-        ico.set_pixel_size(40)
+        ico.set_pixel_size(44)
         self.hero_row.add_prefix(ico)
         self.spinner = Gtk.Spinner()
         self.hero_row.add_suffix(self.spinner)
@@ -95,7 +117,7 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         status_group = Adw.PreferencesGroup(title="Status da Atualização do Sistema")
         self.status_row = Adw.ActionRow(
             title="Verificando servidor de atualizações...",
-            subtitle="Consultando base do sistema e releases oficiais do ZeravoOS"
+            subtitle="Consultando releases oficiais do ZeravoOS no GitHub"
         )
         self.btn_install = Gtk.Button(label="Baixar e Atualizar Sistema")
         self.btn_install.add_css_class("suggested-action")
@@ -111,13 +133,13 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         self.progress.set_visible(False)
         root.append(self.progress)
 
-        self.notes_group = Adw.PreferencesGroup(title="Notas da Última Versão ZeravoOS")
+        self.notes_group = Adw.PreferencesGroup(title="Notas da Última Versão ZeravoOS (GitHub)")
         self.notes_label = Gtk.Label(label="", xalign=0, wrap=True)
         self.notes_label.add_css_class("caption")
-        self.notes_label.set_margin_top(6)
-        self.notes_label.set_margin_bottom(6)
-        self.notes_label.set_margin_start(12)
-        self.notes_label.set_margin_end(12)
+        self.notes_label.set_margin_top(8)
+        self.notes_label.set_margin_bottom(8)
+        self.notes_label.set_margin_start(14)
+        self.notes_label.set_margin_end(14)
         notes_box = Gtk.ListBox()
         notes_box.add_css_class("boxed-list")
         notes_box.append(self.notes_label)
@@ -144,25 +166,35 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         if self.busy:
             return
         self.busy = True
+        self.local_ver = read_local_version()
+        self.hero_row.set_subtitle(f"Versão instalada: {self.local_ver}")
         self.btn_check.set_sensitive(False)
         self.btn_install.set_sensitive(False)
         self.spinner.start()
-        self.status_row.set_title("Buscando atualizações do sistema...")
-        self.status_row.set_subtitle("Verificando kernel, segurança e versão ZeravoOS")
+        self.status_row.set_title("Buscando atualizações do ZeravoOS...")
+        self.status_row.set_subtitle("Consultando GitHub Releases e pacotes do sistema")
 
         def worker():
             tag = None
+            title = ""
             notes = ""
+            tarball = None
             sys_pkgs = []
 
             try:
-                req = urllib.request.Request(GITHUB_LATEST_API, headers={"User-Agent": "ZeravoOS-Updater"})
-                with urllib.request.urlopen(req, timeout=8) as resp:
+                req = urllib.request.Request(
+                    GITHUB_LATEST_API,
+                    headers={"User-Agent": "ZeravoOS-System-Updater", "Accept": "application/vnd.github+json"}
+                )
+                with urllib.request.urlopen(req, timeout=12) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                     tag = data.get("tag_name")
+                    title = data.get("name") or tag or ""
                     notes = (data.get("body") or "").strip()
-            except Exception:
-                pass
+                    if tag:
+                        tarball = f"https://github.com/{GITHUB_REPO}/archive/refs/tags/{tag}.tar.gz"
+            except Exception as e:
+                self._append_log(f"Aviso ao consultar GitHub: {e}\n")
 
             try:
                 subprocess.run(run_privileged(["apt-get", "update"]), capture_output=True, text=True, check=False)
@@ -173,35 +205,159 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
             except Exception:
                 pass
 
-            GLib.idle_add(self._on_check_done, tag, notes, sys_pkgs)
+            GLib.idle_add(self._on_check_done, tag, title, notes, tarball, sys_pkgs)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _on_check_done(self, tag, notes, sys_pkgs):
+    def _on_check_done(self, tag, title, notes, tarball, sys_pkgs):
         self.busy = False
         self.spinner.stop()
         self.btn_check.set_sensitive(True)
         self.latest_tag = tag
+        self.latest_title = title
         self.latest_notes = notes
+        self.tarball_url = tarball
         self.sys_updates = sys_pkgs
+        self.has_release_update = is_newer_release(tag, self.local_ver)
 
         if notes:
-            self.notes_label.set_text(notes[:900])
+            header_txt = f"{title}\n\n" if title else ""
+            self.notes_label.set_text((header_txt + notes)[:1200])
             self.notes_group.set_visible(True)
 
-        if sys_pkgs:
-            tag_txt = f" · Release {tag}" if tag else ""
-            self.status_row.set_title(f"Atualização do sistema disponível ({len(sys_pkgs)} pacotes){tag_txt}")
-            self.status_row.set_subtitle("Inclui melhorias de segurança, kernel e componentes do ZeravoOS")
+        if self.has_release_update:
+            extra = f" + {len(sys_pkgs)} pacotes do sistema" if sys_pkgs else ""
+            self.status_row.set_title(f"Nova versão do ZeravoOS disponível: {tag}")
+            self.status_row.set_subtitle(f"Atualizar de {self.local_ver} para {tag}{extra}")
+            self.btn_install.set_label(f"Atualizar para {tag}")
+            self.btn_install.set_sensitive(True)
+        elif sys_pkgs:
+            self.status_row.set_title(f"Atualizações de sistema disponíveis ({len(sys_pkgs)} pacotes)")
+            self.status_row.set_subtitle(f"ZeravoOS {self.local_ver} · Melhorias de segurança e kernel")
+            self.btn_install.set_label("Baixar e Atualizar Sistema")
             self.btn_install.set_sensitive(True)
         else:
-            tag_txt = f"Última release online: {tag}" if tag else "Sistema base em dia"
+            tag_txt = f"Você já está na versão mais recente ({tag})" if tag else "Sistema atualizado"
             self.status_row.set_title("O ZeravoOS está atualizado")
             self.status_row.set_subtitle(tag_txt)
+            self.btn_install.set_label("Atualizado")
             self.btn_install.set_sensitive(False)
 
         if os.path.exists("/var/run/reboot-required"):
             self.btn_reboot.set_visible(True)
+
+    def _apply_github_release(self):
+        """Download the latest ZeravoOS GitHub release tarball and apply desktop/system updates."""
+        if not self.tarball_url or not self.latest_tag:
+            return True
+
+        self._append_log(f"==> Baixando ZeravoOS {self.latest_tag} do GitHub...\n")
+        tmp_dir = tempfile.mkdtemp(prefix="zeravos-ota-")
+        try:
+            tgz_path = os.path.join(tmp_dir, f"{self.latest_tag}.tar.gz")
+            req = urllib.request.Request(self.tarball_url, headers={"User-Agent": "ZeravoOS-System-Updater"})
+            with urllib.request.urlopen(req, timeout=60) as resp, open(tgz_path, "wb") as out:
+                shutil.copyfileobj(resp, out)
+
+            self._append_log("==> Extraindo pacote de atualização...\n")
+            with tarfile.open(tgz_path, "r:gz") as tf:
+                tf.extractall(tmp_dir)
+
+            src_root = None
+            for entry in os.listdir(tmp_dir):
+                full = os.path.join(tmp_dir, entry)
+                if os.path.isdir(full) and os.path.exists(os.path.join(full, "config")):
+                    src_root = full
+                    break
+            if not src_root:
+                self._append_log("ERRO: Estrutura da release inválida.\n")
+                return False
+
+            # Write privileged apply script
+            apply_sh = os.path.join(tmp_dir, "apply_update.sh")
+            with open(apply_sh, "w", encoding="utf-8") as f:
+                f.write(f"""#!/usr/bin/env bash
+set -e
+SRC="{src_root}"
+TAG="{self.latest_tag}"
+
+# 1. ZeravoOS Desktop GNOME Extension
+if [ -d "$SRC/config/desktop/gnome/extensions/zeravos-desktop@zeravos.org" ]; then
+    rm -rf /usr/share/gnome-shell/extensions/zeravos-desktop@zeravos.org
+    cp -r "$SRC/config/desktop/gnome/extensions/zeravos-desktop@zeravos.org" /usr/share/gnome-shell/extensions/
+    chmod -R a+rX /usr/share/gnome-shell/extensions/zeravos-desktop@zeravos.org
+fi
+
+# 2. ZeravoOS Apps (Appearance, App Updater, System Updater)
+if [ -f "$SRC/config/desktop/appearance/zeravos-appearance.py" ]; then
+    cp "$SRC/config/desktop/appearance/zeravos-appearance.py" /usr/local/bin/zeravos-appearance
+    chmod +x /usr/local/bin/zeravos-appearance
+fi
+if [ -f "$SRC/config/desktop/updater/zeravos-app-updater.py" ]; then
+    cp "$SRC/config/desktop/updater/zeravos-app-updater.py" /usr/local/bin/zeravos-app-updater
+    chmod +x /usr/local/bin/zeravos-app-updater
+fi
+if [ -f "$SRC/config/desktop/updater/zeravos-system-updater.py" ]; then
+    cp "$SRC/config/desktop/updater/zeravos-system-updater.py" /usr/local/bin/zeravos-system-updater
+    chmod +x /usr/local/bin/zeravos-system-updater
+fi
+
+# 3. Desktop entries & URI handlers
+for df in "$SRC"/config/desktop/appearance/*.desktop "$SRC"/config/desktop/updater/*.desktop; do
+    [ -f "$df" ] && cp "$df" /usr/share/applications/
+done
+
+# 4. Icons & Wallpapers
+mkdir -p /usr/share/icons/hicolor/scalable/apps /usr/share/icons/hicolor/256x256/apps /usr/share/backgrounds/zeravos
+for ic in "$SRC"/assets/icons/*.svg; do
+    [ -f "$ic" ] && cp "$ic" /usr/share/icons/hicolor/scalable/apps/
+done
+for ic in "$SRC"/assets/icons/*.png; do
+    [ -f "$ic" ] && cp "$ic" /usr/share/icons/hicolor/256x256/apps/
+done
+for wp in "$SRC"/assets/wallpapers/*.jpg; do
+    [ -f "$wp" ] && cp "$wp" /usr/share/backgrounds/zeravos/
+done
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor 2>/dev/null || true
+update-desktop-database /usr/share/applications 2>/dev/null || true
+
+# 5. GNOME Settings UI Overlays
+if [ -d "$SRC/config/desktop/gnome/gcc-overlay" ]; then
+    mkdir -p /usr/share/zeravos/gcc-overlay
+    cp -r "$SRC/config/desktop/gnome/gcc-overlay/"* /usr/share/zeravos/gcc-overlay/
+    chmod -R a+rX /usr/share/zeravos/gcc-overlay
+fi
+
+# 6. System dconf defaults
+if [ -f "$SRC/config/desktop/gnome/00-zeravos-macos" ]; then
+    mkdir -p /etc/dconf/db/local.d
+    cp "$SRC/config/desktop/gnome/00-zeravos-macos" /etc/dconf/db/local.d/00-zeravos-macos
+    dconf update || true
+fi
+
+# 7. Record new ZeravoOS version
+cat > /etc/zeravos-release << REL_EOF
+ZERAVOS_NAME="ZeravoOS"
+ZERAVOS_VERSION="$TAG"
+ZERAVOS_EDITION="macOS Cupertino Edition"
+REL_EOF
+echo "ZeravoOS atualizado para $TAG com sucesso!"
+""")
+            os.chmod(apply_sh, 0o755)
+
+            self._append_log("==> Aplicando arquivos do sistema ZeravoOS...\n")
+            proc = subprocess.Popen(
+                run_privileged(["bash", apply_sh]),
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
+            )
+            for line in proc.stdout:
+                self._append_log(line)
+            return proc.wait() == 0
+        except Exception as e:
+            self._append_log(f"ERRO ao baixar/aplicar release: {e}\n")
+            return False
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
 
     def download_and_install(self):
         if self.busy:
@@ -225,11 +381,19 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         GLib.timeout_add(140, pulse)
 
         def worker():
-            cmd = run_privileged(["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "dist-upgrade", "-y"])
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            for line in proc.stdout:
-                self._append_log(line)
-            ok = proc.wait() == 0
+            ok = True
+            if self.has_release_update:
+                ok = self._apply_github_release()
+
+            if ok and self.sys_updates:
+                self._append_log("\n==> Atualizando pacotes base do sistema (APT)...\n")
+                cmd = run_privileged(["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "dist-upgrade", "-y"])
+                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                for line in proc.stdout:
+                    self._append_log(line)
+                if proc.wait() != 0:
+                    ok = False
+
             GLib.idle_add(self._on_install_done, ok)
 
         threading.Thread(target=worker, daemon=True).start()
@@ -240,10 +404,12 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         self.progress.set_visible(False)
         self.btn_check.set_sensitive(True)
         if ok:
-            self.status_row.set_title("Atualização concluída! Reinício recomendado")
+            self.local_ver = read_local_version()
+            self.hero_row.set_subtitle(f"Versão instalada: {self.local_ver}")
+            self.status_row.set_title(f"Atualização para {self.local_ver} concluída! Reinício recomendado")
             self.status_row.set_subtitle("Clique em 'Reiniciar Agora' para aplicar todas as novidades")
             self.btn_reboot.set_visible(True)
-            self.toast_overlay.add_toast(Adw.Toast.new("Sistema atualizado! Você já pode reiniciar."))
+            self.toast_overlay.add_toast(Adw.Toast.new(f"ZeravoOS atualizado para {self.local_ver}! Você já pode reiniciar."))
         else:
             self.btn_install.set_sensitive(True)
             self.status_row.set_title("Falha ao instalar atualização do sistema")

@@ -156,6 +156,7 @@ apt-get purge -y lightdm lightdm-gtk-greeter plank xfce4 xfce4-panel xfdesktop4 
 apt-get install -y --no-install-recommends \
     calamares \
     calamares-settings-ubuntu-common \
+    gparted \
     vlc \
     timeshift \
     gnome-software \
@@ -358,12 +359,12 @@ cp "$REPO_DIR/config/desktop/updater/zeravos-system-updater.desktop" "$CHROOT/us
 # File Explorer (Nautilus): real explorer/folder icon instead of WhiteSur's macOS Finder face.
 # /usr/local/share/applications has priority over /usr/share/applications and survives nautilus upgrades.
 mkdir -p "$CHROOT/usr/share/icons/hicolor/256x256/apps" "$CHROOT/usr/share/icons/hicolor/scalable/apps" "$CHROOT/usr/local/share/applications"
-cp "$REPO_DIR/assets/icons/zeravos-file-explorer.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-file-explorer.png"
-cp "$REPO_DIR/assets/icons/zeravos-appearance.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-appearance.png"
+cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-file-explorer.svg"
+cp "$REPO_DIR/assets/icons/zeravos-appearance.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg"
 cp "$REPO_DIR/assets/icons/zeravos-app-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-app-updater.png"
 cp "$REPO_DIR/assets/icons/zeravos-system-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-system-updater.png"
-rm -f "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-file-explorer.svg" \
-      "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg" \
+rm -f "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-file-explorer.png" \
+      "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-appearance.png" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-app-updater.svg" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-system-updater.svg"
 sed -e 's/^Icon=.*/Icon=zeravos-file-explorer/' \
@@ -525,6 +526,13 @@ UBUNTU_CODENAME=noble
 LOGO=zeravos-logo
 OSREL_EOF
 ln -sf ../usr/lib/os-release "$CHROOT/etc/os-release"
+
+ZERAVOS_VER="${ZERAVOS_VERSION:-$(git -C "$REPO_DIR" describe --tags --abbrev=0 2>/dev/null || echo v2.2.8)}"
+cat > "$CHROOT/etc/zeravos-release" << ZREL_EOF
+ZERAVOS_NAME="ZeravoOS"
+ZERAVOS_VERSION="$ZERAVOS_VER"
+ZERAVOS_EDITION="macOS Cupertino Edition"
+ZREL_EOF
 
 echo "ZeravoOS 24.04 LTS \n \l" > "$CHROOT/etc/issue"
 echo "ZeravoOS 24.04 LTS" > "$CHROOT/etc/issue.net"

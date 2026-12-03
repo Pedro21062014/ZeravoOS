@@ -32,7 +32,9 @@ jobs:
           sudo apt-get install -y debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools curl wget git unzip
 
       - name: Build ZeravoOS 24.04 LTS ISO
-        run: sudo bash build.sh
+        env:
+          ZERAVOS_VERSION: ${{ github.event.inputs.release_tag || github.ref_name }}
+        run: sudo -E bash build.sh
 
       - name: Generate SHA256 checksums
         run: |
