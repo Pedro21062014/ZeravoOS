@@ -159,6 +159,8 @@ def run_daemon():
 
 
 def run_popup():
+    sys.path.insert(0, "/usr/local/lib/zeravos")
+    from i18n import T
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
     from gi.repository import Gtk, Adw, Gdk, GLib
@@ -182,7 +184,7 @@ def run_popup():
 
     class ClipboardWindow(Adw.ApplicationWindow):
         def __init__(self, app):
-            super().__init__(application=app, title="Área de Transferência")
+            super().__init__(application=app, title=T("clip_title"))
             self.set_icon_name("zeravos-clipboard")
             self.set_default_size(430, 540)
             self.set_resizable(True)
@@ -201,7 +203,7 @@ def run_popup():
             self.set_content(toolbar)
 
             header = Adw.HeaderBar()
-            btn_clear = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text="Limpar histórico")
+            btn_clear = Gtk.Button(icon_name="user-trash-symbolic", tooltip_text=T("clip_clear"))
             btn_clear.add_css_class("flat")
             btn_clear.connect("clicked", self._clear_all)
             header.pack_start(btn_clear)
@@ -214,7 +216,7 @@ def run_popup():
             outer.set_margin_end(12)
             toolbar.set_content(outer)
 
-            self.search = Gtk.SearchEntry(placeholder_text="Buscar no histórico (textos e imagens)...")
+            self.search = Gtk.SearchEntry(placeholder_text=T("clip_search"))
             self.search.connect("search-changed", lambda _e: self._render())
             outer.append(self.search)
 
@@ -288,7 +290,7 @@ def run_popup():
                         pic.set_size_request(-1, 110)
                         pic.add_css_class("clip-thumb")
                         content.append(pic)
-                    meta = Gtk.Label(label=f"Imagem copiada · {item.get('ts', '')}", xalign=0)
+                    meta = Gtk.Label(label=T("clip_img_meta", ts=item.get("ts", "")), xalign=0)
                     meta.add_css_class("caption")
                     meta.add_css_class("dim-label")
                     content.append(meta)
@@ -297,7 +299,7 @@ def run_popup():
                     lbl = Gtk.Label(label=snippet, xalign=0, wrap=True, lines=3)
                     lbl.set_max_width_chars(44)
                     content.append(lbl)
-                    meta = Gtk.Label(label=f"Texto · {item.get('ts', '')}", xalign=0)
+                    meta = Gtk.Label(label=T("clip_txt_meta", ts=item.get("ts", "")), xalign=0)
                     meta.add_css_class("caption")
                     meta.add_css_class("dim-label")
                     content.append(meta)
@@ -305,7 +307,7 @@ def run_popup():
                 click_btn.set_child(content)
                 row_wrap.append(click_btn)
 
-                del_btn = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.START, tooltip_text="Remover item")
+                del_btn = Gtk.Button(icon_name="window-close-symbolic", valign=Gtk.Align.START, tooltip_text=T("remove"))
                 del_btn.add_css_class("flat")
                 del_btn.add_css_class("circular")
                 del_btn.connect("clicked", lambda _b, h=item.get("hash"): self._delete_item(h))
@@ -316,8 +318,8 @@ def run_popup():
             if shown == 0:
                 empty = Adw.StatusPage(
                     icon_name="edit-paste-symbolic",
-                    title="Histórico vazio",
-                    description="Copie textos ou imagens (Ctrl+C / Print) para vê-los aqui e colar com um clique."
+                    title=T("clip_empty"),
+                    description=T("clip_empty_desc")
                 )
                 self.list_box.append(empty)
 

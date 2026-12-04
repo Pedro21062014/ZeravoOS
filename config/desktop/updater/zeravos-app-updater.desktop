@@ -1,7 +1,11 @@
 [Desktop Entry]
-Name=App Updater
-Name[pt_BR]=Atualizações de Aplicativos
-Comment=Buscar e atualizar todos os aplicativos instalados
+Name=Software Updates
+Name[pt_BR]=Atualizações de Software
+Name[es]=Actualizaciones de Software
+Name[fr]=Mises à jour logicielles
+Name[de]=Software-Updates
+Comment=Select and install app, package, and security updates
+Comment[pt_BR]=Selecionar e instalar atualizações de aplicativos, pacotes e segurança
 Exec=/usr/local/bin/zeravos-app-updater
 Icon=zeravos-app-updater
 Terminal=false

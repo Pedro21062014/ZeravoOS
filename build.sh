@@ -466,6 +466,11 @@ rm -rf "$EXT_DIR/zeravos-desktop@zeravos.org"
 cp -r "$REPO_DIR/config/desktop/gnome/extensions/zeravos-desktop@zeravos.org" "$EXT_DIR/"
 chmod -R a+rX "$EXT_DIR/zeravos-desktop@zeravos.org"
 
+# Shared ZeravoOS i18n module (auto-detects system language for all custom apps)
+mkdir -p "$CHROOT/usr/local/lib/zeravos"
+cp "$REPO_DIR/config/desktop/common/i18n.py" "$CHROOT/usr/local/lib/zeravos/i18n.py"
+chmod 0644 "$CHROOT/usr/local/lib/zeravos/i18n.py"
+
 # ZeravoOS Appearance app (Layouts: macOS / Windows 11 / ZeravoOS Classic, Fonts, Themes, Dock)
 cp "$REPO_DIR/config/desktop/appearance/zeravos-appearance.py" "$CHROOT/usr/local/bin/zeravos-appearance"
 chmod +x "$CHROOT/usr/local/bin/zeravos-appearance"
@@ -539,11 +544,8 @@ rm -f "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-file-explorer.png" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-system-updater.svg"
 sed -e 's/^Icon=.*/Icon=zeravos-file-explorer/' \
     "$CHROOT/usr/share/applications/org.gnome.Nautilus.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Nautilus.desktop"
-if [ -f "$CHROOT/usr/share/icons/hicolor/scalable/apps/org.gnome.Software.svg" ] && [ -f "$CHROOT/usr/share/applications/org.gnome.Software.desktop" ]; then
-    cp "$CHROOT/usr/share/icons/hicolor/scalable/apps/org.gnome.Software.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-software.svg"
-    sed -e 's/^Icon=.*/Icon=zeravos-software/' \
-        "$CHROOT/usr/share/applications/org.gnome.Software.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Software.desktop"
-fi
+rm -f "$CHROOT/usr/local/share/applications/org.gnome.Software.desktop" \
+      "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-software.svg"
 chroot "$CHROOT" gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
 chroot "$CHROOT" update-desktop-database /usr/local/share/applications || true
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-ZeravoOS App Updater & Manager — Atualiza e gerencia todos os aplicativos instalados.
+ZeravoOS Software Updates & App Manager — Selecione exatamente quais pacotes,
+atualizações de segurança e aplicativos deseja atualizar, ou gerencie apps instalados.
 """
 import os
 import shlex
@@ -9,6 +10,9 @@ import subprocess
 import sys
 import threading
 import gi
+
+sys.path.insert(0, "/usr/local/lib/zeravos")
+from i18n import T
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -23,6 +27,8 @@ PROTECTED_DESKTOP_IDS = {
     "zeravos-appearance.desktop",
     "zeravos-app-updater.desktop",
     "zeravos-system-updater.desktop",
+    "zeravos-clipboard.desktop",
+    "zeravos-hello.desktop",
     "calamares.desktop",
     "gnome-ubuntu-panel.desktop",
     "org.gnome.tweaks.desktop",
@@ -36,7 +42,6 @@ PROTECTED_PACKAGES = {
 
 
 def run_privileged(cmd_list):
-    """Run command with sudo -n if passwordless is allowed, otherwise pkexec."""
     if os.geteuid() == 0:
         return cmd_list
     test = subprocess.run(["sudo", "-n", "true"], capture_output=True)
@@ -59,10 +64,7 @@ def is_system_app(desktop_id, pkg_name):
 
 
 def resolve_package_for_app(app_info):
-    """Resolve APT package or Flatpak ID for a Gio.AppInfo."""
     try:
-        did = app_info.get_id() or ""
-        # Flatpak apps usually have X-Flatpak in desktop file or run via flatpak
         cmd = app_info.get_commandline() or ""
         if "flatpak run" in cmd:
             for tok in shlex.split(cmd):
@@ -89,13 +91,16 @@ def resolve_package_for_app(app_info):
 
 class AppUpdaterWindow(Adw.ApplicationWindow):
     def __init__(self, app, start_tab="updates"):
-        super().__init__(application=app, title="Aplicativos ZeravoOS")
+        super().__init__(application=app, title=T("app_upd_title"))
         self.set_icon_name("zeravos-app-updater")
-        self.set_default_size(720, 580)
+        self.set_default_size(740, 600)
         self.updates = []
         self.flatpak_updates = []
+        self.apt_checks = {}
+        self.fp_checks = {}
         self.busy = False
         self.all_apps = []
+        self._bulk_toggling = False
 
         self.toast_overlay = Adw.ToastOverlay()
         self.set_content(self.toast_overlay)
@@ -109,22 +114,28 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         header = Adw.HeaderBar()
         header.set_title_widget(switcher)
 
-        self.btn_refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Buscar atualizações")
+        self.btn_refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=T("check_updates"))
         self.btn_refresh.connect("clicked", lambda _b: self.check_updates())
         header.pack_start(self.btn_refresh)
 
-        self.btn_update_all = Gtk.Button(label="Atualizar Tudo")
-        self.btn_update_all.add_css_class("suggested-action")
-        self.btn_update_all.set_sensitive(False)
-        self.btn_update_all.connect("clicked", lambda _b: self.install_all())
-        header.pack_end(self.btn_update_all)
+        self.btn_select_all = Gtk.Button(label=T("select_all"))
+        self.btn_select_all.set_visible(False)
+        self.btn_select_all.connect("clicked", lambda _b: self.toggle_select_all())
+        header.pack_end(self.btn_select_all)
+
+        self.btn_update_sel = Gtk.Button(label=T("update_selected_zero"))
+        self.btn_update_sel.add_css_class("suggested-action")
+        self.btn_update_sel.set_sensitive(False)
+        self.btn_update_sel.connect("clicked", lambda _b: self.install_selected())
+        header.pack_end(self.btn_update_sel)
+
         toolbar.add_top_bar(header)
         toolbar.set_content(self.stack)
 
-        p1 = self.stack.add_titled(self._build_updates_page(), "updates", "Atualizações")
+        p1 = self.stack.add_titled(self._build_updates_page(), "updates", T("tab_updates"))
         p1.set_icon_name("software-update-available-symbolic")
 
-        p2 = self.stack.add_titled(self._build_apps_page(), "apps", "Apps Instalados")
+        p2 = self.stack.add_titled(self._build_apps_page(), "apps", T("tab_installed"))
         p2.set_icon_name("view-app-grid-symbolic")
 
         self.stack.connect("notify::visible-child-name", self._on_tab_changed)
@@ -137,19 +148,21 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
     def _on_tab_changed(self, stack, _param):
         is_updates = stack.get_visible_child_name() == "updates"
         self.btn_refresh.set_visible(is_updates)
-        self.btn_update_all.set_visible(is_updates)
+        self.btn_update_sel.set_visible(is_updates)
+        has_items = bool(self.apt_checks or self.fp_checks)
+        self.btn_select_all.set_visible(is_updates and has_items)
 
     def _build_updates_page(self):
         scroll = Gtk.ScrolledWindow()
-        clamp = Adw.Clamp(maximum_size=640, margin_top=20, margin_bottom=24, margin_start=18, margin_end=18)
+        clamp = Adw.Clamp(maximum_size=660, margin_top=20, margin_bottom=24, margin_start=18, margin_end=18)
         scroll.set_child(clamp)
 
         self.root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         clamp.set_child(self.root)
 
         self.status_banner = Adw.ActionRow(
-            title="Verificando atualizações...",
-            subtitle="Buscando atualizações de aplicativos, pacotes e segurança (APT e Flatpak)"
+            title=T("checking_updates"),
+            subtitle=T("checking_sub")
         )
         self.spinner = Gtk.Spinner()
         self.status_banner.add_prefix(self.spinner)
@@ -164,7 +177,7 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         self.list_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.root.append(self.list_container)
 
-        self.expander = Gtk.Expander(label="Detalhes da instalação")
+        self.expander = Gtk.Expander(label=T("install_details"))
         self.log_buf = Gtk.TextBuffer()
         tv = Gtk.TextView(buffer=self.log_buf, editable=False, monospace=True)
         tv.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
@@ -178,22 +191,17 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
     def _build_apps_page(self):
         self.apps_nav = Gtk.Stack(transition_type=Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
 
-        # List View
         list_scroll = Gtk.ScrolledWindow()
-        clamp = Adw.Clamp(maximum_size=640, margin_top=18, margin_bottom=24, margin_start=18, margin_end=18)
+        clamp = Adw.Clamp(maximum_size=660, margin_top=18, margin_bottom=24, margin_start=18, margin_end=18)
         list_scroll.set_child(clamp)
 
         vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         clamp.set_child(vbox)
 
-        self.search_entry = Gtk.SearchEntry(placeholder_text="Buscar aplicativo instalado...")
+        self.search_entry = Gtk.SearchEntry(placeholder_text=T("search_apps"))
         self.search_entry.connect("search-changed", lambda _e: self._render_apps_list())
         vbox.append(self.search_entry)
 
-        self.apps_group = Adw.PreferencesGroup(
-            title="Aplicativos Instalados",
-            description="Clique em um aplicativo para ver detalhes ou desinstalar"
-        )
         self.apps_listbox = Gtk.ListBox()
         self.apps_listbox.add_css_class("boxed-list")
         self.apps_listbox.set_selection_mode(Gtk.SelectionMode.NONE)
@@ -201,7 +209,6 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
 
         self.apps_nav.add_named(list_scroll, "list")
 
-        # Detail View
         detail_scroll = Gtk.ScrolledWindow()
         d_clamp = Adw.Clamp(maximum_size=600, margin_top=18, margin_bottom=24, margin_start=18, margin_end=18)
         detail_scroll.set_child(d_clamp)
@@ -253,14 +260,13 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
             row.add_prefix(ico)
 
             if is_system_app(info.get_id(), None):
-                badge = Gtk.Label(label="Sistema")
+                badge = Gtk.Label(label=T("system"))
                 badge.add_css_class("caption")
                 badge.add_css_class("dim-label")
                 badge.set_valign(Gtk.Align.CENTER)
                 row.add_suffix(badge)
 
-            arrow = Gtk.Image.new_from_icon_name("go-next-symbolic")
-            row.add_suffix(arrow)
+            row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
             row.connect("activated", lambda _r, a=info: self._open_app_detail(a))
             self.apps_listbox.append(row)
 
@@ -271,7 +277,7 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
             self.detail_box.remove(child)
             child = nxt
 
-        back_btn = Gtk.Button(label="← Voltar para Apps")
+        back_btn = Gtk.Button(label=T("back_apps"))
         back_btn.set_halign(Gtk.Align.START)
         back_btn.add_css_class("flat")
         back_btn.connect("clicked", lambda _b: self.apps_nav.set_visible_child_name("list"))
@@ -283,15 +289,16 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         ico.set_pixel_size(72)
         hero.append(ico)
 
-        name = info.get_display_name() or info.get_name() or "Aplicativo"
+        name = info.get_display_name() or info.get_name() or "App"
         title_lbl = Gtk.Label(label=name)
         title_lbl.add_css_class("title-1")
         hero.append(title_lbl)
 
-        desc = info.get_description() or "Aplicativo instalado no ZeravoOS"
-        desc_lbl = Gtk.Label(label=desc, wrap=True, justify=Gtk.Justification.CENTER)
-        desc_lbl.add_css_class("dim-label")
-        hero.append(desc_lbl)
+        desc = info.get_description() or ""
+        if desc:
+            desc_lbl = Gtk.Label(label=desc, wrap=True, justify=Gtk.Justification.CENTER)
+            desc_lbl.add_css_class("dim-label")
+            hero.append(desc_lbl)
 
         kind, pkg_name = resolve_package_for_app(info)
         sys_protected = is_system_app(info.get_id(), pkg_name)
@@ -300,7 +307,7 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         btn_row.set_margin_top(8)
 
         btn_open = Gtk.Button()
-        btn_open.set_child(Adw.ButtonContent(icon_name="media-playback-start-symbolic", label="Abrir"))
+        btn_open.set_child(Adw.ButtonContent(icon_name="media-playback-start-symbolic", label=T("open")))
         btn_open.add_css_class("pill")
         btn_open.add_css_class("suggested-action")
         btn_open.connect("clicked", lambda _b: self._launch_app(info))
@@ -308,7 +315,7 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
 
         if not sys_protected and kind in ("apt", "flatpak") and pkg_name:
             btn_del = Gtk.Button()
-            btn_del.set_child(Adw.ButtonContent(icon_name="user-trash-symbolic", label="Desinstalar"))
+            btn_del.set_child(Adw.ButtonContent(icon_name="user-trash-symbolic", label=T("uninstall")))
             btn_del.add_css_class("pill")
             btn_del.add_css_class("destructive-action")
             btn_del.connect("clicked", lambda _b: self._confirm_uninstall(name, kind, pkg_name))
@@ -317,15 +324,12 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         hero.append(btn_row)
         self.detail_box.append(hero)
 
-        info_grp = Adw.PreferencesGroup(title="Informações do Aplicativo")
-        info_grp.add(Adw.ActionRow(title="Identificador", subtitle=info.get_id() or "—"))
+        info_grp = Adw.PreferencesGroup(title=T("app_info"))
+        info_grp.add(Adw.ActionRow(title=T("app_id"), subtitle=info.get_id() or "—"))
         if pkg_name:
-            info_grp.add(Adw.ActionRow(title="Pacote", subtitle=f"{pkg_name} ({kind.upper()})"))
+            info_grp.add(Adw.ActionRow(title=T("pkg_label"), subtitle=f"{pkg_name} ({kind.upper()})"))
         if sys_protected:
-            prot_row = Adw.ActionRow(
-                title="Aplicativo do Sistema",
-                subtitle="Protegido contra remoção para manter a estabilidade do ZeravoOS"
-            )
+            prot_row = Adw.ActionRow(title=T("sys_app"), subtitle=T("sys_app_desc"))
             prot_row.add_prefix(Gtk.Image.new_from_icon_name("security-high-symbolic"))
             info_grp.add(prot_row)
         self.detail_box.append(info_grp)
@@ -336,16 +340,16 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         try:
             info.launch([], None)
         except Exception as e:
-            self.toast_overlay.add_toast(Adw.Toast.new(f"Não foi possível abrir: {e}"))
+            self.toast_overlay.add_toast(Adw.Toast.new(str(e)))
 
     def _confirm_uninstall(self, name, kind, pkg_name):
         dlg = Adw.MessageDialog(
             transient_for=self,
-            heading=f"Desinstalar {name}?",
-            body=f"O pacote '{pkg_name}' será removido do sistema."
+            heading=T("confirm_uninst", name=name),
+            body=T("confirm_uninst_body", pkg=pkg_name)
         )
-        dlg.add_response("cancel", "Cancelar")
-        dlg.add_response("delete", "Desinstalar")
+        dlg.add_response("cancel", T("cancel"))
+        dlg.add_response("delete", T("uninstall"))
         dlg.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
         dlg.set_default_response("cancel")
 
@@ -357,7 +361,7 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         dlg.present()
 
     def _run_uninstall(self, name, kind, pkg_name):
-        self.toast_overlay.add_toast(Adw.Toast.new(f"Desinstalando {name}..."))
+        self.toast_overlay.add_toast(Adw.Toast.new(T("uninstalling", name=name)))
 
         def worker():
             if kind == "flatpak":
@@ -371,11 +375,11 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
 
     def _on_uninstall_done(self, name, ok):
         if ok:
-            self.toast_overlay.add_toast(Adw.Toast.new(f"{name} desinstalado com sucesso!"))
+            self.toast_overlay.add_toast(Adw.Toast.new(T("uninst_ok", name=name)))
             self.apps_nav.set_visible_child_name("list")
             self._load_installed_apps()
         else:
-            self.toast_overlay.add_toast(Adw.Toast.new(f"Erro ao desinstalar {name}"))
+            self.toast_overlay.add_toast(Adw.Toast.new(T("uninst_err", name=name)))
 
     def _clear_list(self):
         child = self.list_container.get_first_child()
@@ -383,19 +387,58 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
             nxt = child.get_next_sibling()
             self.list_container.remove(child)
             child = nxt
+        self.apt_checks = {}
+        self.fp_checks = {}
 
     def _append_log(self, text):
         GLib.idle_add(lambda: self.log_buf.insert(self.log_buf.get_end_iter(), text))
+
+    def _selected_counts(self):
+        sel_apt = [p for p, cb in self.apt_checks.items() if cb.get_active()]
+        sel_fp = [p for p, cb in self.fp_checks.items() if cb.get_active()]
+        tot = len(self.apt_checks) + len(self.fp_checks)
+        return sel_apt, sel_fp, tot
+
+    def _update_selection_ui(self):
+        if self._bulk_toggling:
+            return
+        sel_apt, sel_fp, tot = self._selected_counts()
+        sel = len(sel_apt) + len(sel_fp)
+        if tot == 0:
+            self.btn_select_all.set_visible(False)
+            self.btn_update_sel.set_sensitive(False)
+            self.btn_update_sel.set_label(T("update_selected_zero"))
+            return
+        is_updates_tab = self.stack.get_visible_child_name() == "updates"
+        self.btn_select_all.set_visible(is_updates_tab)
+        self.btn_select_all.set_label(T("deselect_all") if sel == tot else T("select_all"))
+        self.btn_update_sel.set_sensitive(sel > 0 and not self.busy)
+        self.btn_update_sel.set_label(T("update_selected", n=sel) if sel > 0 else T("update_selected_zero"))
+        self.status_banner.set_subtitle(T("select_pkgs_hint", sel=sel, tot=tot))
+
+    def toggle_select_all(self):
+        sel_apt, sel_fp, tot = self._selected_counts()
+        target = (len(sel_apt) + len(sel_fp)) < tot
+        self._bulk_toggling = True
+        try:
+            for cb in self.apt_checks.values():
+                cb.set_active(target)
+            for cb in self.fp_checks.values():
+                cb.set_active(target)
+        finally:
+            self._bulk_toggling = False
+        self._update_selection_ui()
 
     def check_updates(self):
         if self.busy:
             return
         self.busy = True
         self.btn_refresh.set_sensitive(False)
-        self.btn_update_all.set_sensitive(False)
+        self.btn_update_sel.set_sensitive(False)
+        self.btn_select_all.set_visible(False)
         self.spinner.start()
-        self.status_banner.set_title("Verificando atualizações...")
-        self.status_banner.set_subtitle("Consultando repositórios de aplicativos")
+        self.status_banner.set_title(T("checking_updates"))
+        self.status_banner.set_subtitle(T("checking_sub"))
         self._clear_list()
 
         def worker():
@@ -414,7 +457,7 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
                             cur_ver = line.split("[upgradable from:")[1].strip(" ]")
                         apt_list.append((pkg, cur_ver, new_ver))
             except Exception as e:
-                self._append_log(f"Erro ao verificar APT: {e}\n")
+                self._append_log(f"APT error: {e}\n")
 
             if shutil.which("flatpak"):
                 try:
@@ -425,7 +468,7 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
                     for line in res.stdout.splitlines():
                         cols = line.strip().split("\t")
                         if cols and cols[0]:
-                            fp_list.append((cols[0], "", cols[1] if len(cols) > 1 else "nova versão"))
+                            fp_list.append((cols[0], "", cols[1] if len(cols) > 1 else ""))
                 except Exception:
                     pass
 
@@ -443,49 +486,64 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         self._clear_list()
 
         if total == 0:
-            self.status_banner.set_title("Todos os aplicativos estão atualizados")
-            self.status_banner.set_subtitle("Nenhuma atualização pendente no momento")
-            self.btn_update_all.set_sensitive(False)
+            self.status_banner.set_title(T("all_up_to_date"))
+            self.status_banner.set_subtitle(T("no_pending"))
+            self.btn_update_sel.set_sensitive(False)
+            self.btn_select_all.set_visible(False)
             status = Adw.StatusPage(
                 icon_name="emblem-ok-symbolic",
-                title="Tudo em dia",
-                description="Seus aplicativos já estão na versão mais recente."
+                title=T("all_good"),
+                description=T("all_good_desc")
             )
             self.list_container.append(status)
         else:
-            self.status_banner.set_title(f"{total} atualizações disponíveis")
-            self.status_banner.set_subtitle("Clique em 'Atualizar Tudo' para instalar todas de uma vez")
-            self.btn_update_all.set_sensitive(True)
+            self.status_banner.set_title(T("n_updates_avail", n=total))
 
             if apt_list:
-                grp = Adw.PreferencesGroup(title=f"Pacotes e Aplicativos ({len(apt_list)})")
-                for pkg, cur_v, new_v in apt_list[:80]:
+                grp = Adw.PreferencesGroup(title=T("apt_group", n=len(apt_list)))
+                for pkg, cur_v, new_v in apt_list:
                     sub = f"{cur_v} → {new_v}" if cur_v else new_v
-                    row = Adw.ActionRow(title=pkg, subtitle=sub)
-                    row.add_prefix(Gtk.Image.new_from_icon_name("package-x-generic-symbolic"))
+                    row = Adw.ActionRow(title=GLib.markup_escape_text(pkg), subtitle=GLib.markup_escape_text(sub))
+                    cb = Gtk.CheckButton(active=True, valign=Gtk.Align.CENTER)
+                    cb.connect("toggled", lambda _c: self._update_selection_ui())
+                    row.add_prefix(cb)
+                    row.set_activatable_widget(cb)
+                    self.apt_checks[pkg] = cb
                     grp.add(row)
                 self.list_container.append(grp)
 
             if fp_list:
-                grp_fp = Adw.PreferencesGroup(title=f"Aplicativos Flatpak ({len(fp_list)})")
+                grp_fp = Adw.PreferencesGroup(title=T("fp_group", n=len(fp_list)))
                 for app_id, _c, new_v in fp_list:
-                    row = Adw.ActionRow(title=app_id, subtitle=new_v)
-                    row.add_prefix(Gtk.Image.new_from_icon_name("system-software-install-symbolic"))
+                    row = Adw.ActionRow(title=GLib.markup_escape_text(app_id), subtitle=GLib.markup_escape_text(new_v))
+                    cb = Gtk.CheckButton(active=True, valign=Gtk.Align.CENTER)
+                    cb.connect("toggled", lambda _c: self._update_selection_ui())
+                    row.add_prefix(cb)
+                    row.set_activatable_widget(cb)
+                    self.fp_checks[app_id] = cb
                     grp_fp.add(row)
                 self.list_container.append(grp_fp)
 
-    def install_all(self):
+            self._update_selection_ui()
+
+    def install_selected(self):
         if self.busy:
             return
+        sel_apt, sel_fp, _tot = self._selected_counts()
+        sel_count = len(sel_apt) + len(sel_fp)
+        if sel_count == 0:
+            return
+
         self.busy = True
         self.btn_refresh.set_sensitive(False)
-        self.btn_update_all.set_sensitive(False)
+        self.btn_update_sel.set_sensitive(False)
+        self.btn_select_all.set_sensitive(False)
         self.progress.set_visible(True)
         self.expander.set_visible(True)
         self.log_buf.set_text("")
         self.spinner.start()
-        self.status_banner.set_title("Atualizando aplicativos...")
-        self.status_banner.set_subtitle("Baixando e instalando todas as atualizações")
+        self.status_banner.set_title(T("updating_selected", n=sel_count))
+        self.status_banner.set_subtitle(T("updating_sub"))
 
         def pulse():
             if self.busy:
@@ -497,16 +555,18 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
 
         def worker():
             ok = True
-            if self.updates:
-                cmd = run_privileged(["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "dist-upgrade", "-y"])
+            if sel_apt:
+                cmd = run_privileged(
+                    ["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "install", "--only-upgrade", "-y"] + sel_apt
+                )
                 proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                 for line in proc.stdout:
                     self._append_log(line)
                 if proc.wait() != 0:
                     ok = False
 
-            if self.flatpak_updates and shutil.which("flatpak"):
-                proc = subprocess.Popen(["flatpak", "update", "-y"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            if sel_fp and shutil.which("flatpak"):
+                proc = subprocess.Popen(["flatpak", "update", "-y"] + sel_fp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                 for line in proc.stdout:
                     self._append_log(line)
                 if proc.wait() != 0:
@@ -521,13 +581,14 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         self.spinner.stop()
         self.progress.set_visible(False)
         self.btn_refresh.set_sensitive(True)
+        self.btn_select_all.set_sensitive(True)
         if ok:
-            self.toast_overlay.add_toast(Adw.Toast.new("Todos os aplicativos foram atualizados!"))
+            self.toast_overlay.add_toast(Adw.Toast.new(T("upd_success")))
             self.check_updates()
         else:
-            self.btn_update_all.set_sensitive(True)
-            self.status_banner.set_title("Erro ao atualizar alguns aplicativos")
-            self.status_banner.set_subtitle("Abra 'Detalhes da instalação' abaixo para ver o log")
+            self._update_selection_ui()
+            self.status_banner.set_title(T("upd_err"))
+            self.status_banner.set_subtitle(T("upd_err_sub"))
 
 
 class AppUpdaterApp(Adw.Application):

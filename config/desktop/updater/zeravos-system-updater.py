@@ -8,11 +8,15 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import threading
 import urllib.request
 import gi
+
+sys.path.insert(0, "/usr/local/lib/zeravos")
+from i18n import T
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -61,7 +65,7 @@ def run_privileged(cmd_list):
 
 class SystemUpdaterWindow(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Atualização do Sistema ZeravoOS")
+        super().__init__(application=app, title=T("sys_upd_title"))
         self.set_icon_name("zeravos-system-updater")
         self.set_default_size(680, 560)
         self.busy = False
@@ -80,11 +84,11 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         self.toast_overlay.set_child(toolbar)
 
         header = Adw.HeaderBar()
-        self.btn_check = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Buscar atualizações do sistema")
+        self.btn_check = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=T("check_updates"))
         self.btn_check.connect("clicked", lambda _b: self.check_system_updates())
         header.pack_start(self.btn_check)
 
-        self.btn_reboot = Gtk.Button(label="Reiniciar Agora")
+        self.btn_reboot = Gtk.Button(label=T("reboot_now"))
         self.btn_reboot.add_css_class("destructive-action")
         self.btn_reboot.set_visible(False)
         self.btn_reboot.connect("clicked", lambda _b: self.confirm_reboot())
@@ -103,7 +107,7 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         hero_group = Adw.PreferencesGroup()
         self.hero_row = Adw.ActionRow(
             title="ZeravoOS 24.04 LTS (macOS Cupertino Edition)",
-            subtitle=f"Versão instalada: {self.local_ver}"
+            subtitle=T("installed_ver", v=self.local_ver)
         )
         ico = Gtk.Image.new_from_icon_name("zeravos-system-updater")
         ico.set_pixel_size(44)
@@ -114,12 +118,12 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         root.append(hero_group)
 
         # Status & Action Card
-        status_group = Adw.PreferencesGroup(title="Status do ZeravoOS")
+        status_group = Adw.PreferencesGroup(title=T("sys_status_grp"))
         self.status_row = Adw.ActionRow(
-            title="Verificando servidor do ZeravoOS...",
-            subtitle="Consultando novas versões oficiais do ZeravoOS no GitHub"
+            title=T("checking_zeravo"),
+            subtitle=T("checking_zeravo_sub")
         )
-        self.btn_install = Gtk.Button(label="Baixar e Atualizar ZeravoOS")
+        self.btn_install = Gtk.Button(label=T("up_to_date"))
         self.btn_install.add_css_class("suggested-action")
         self.btn_install.add_css_class("pill")
         self.btn_install.set_valign(Gtk.Align.CENTER)
@@ -133,7 +137,7 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         self.progress.set_visible(False)
         root.append(self.progress)
 
-        self.notes_group = Adw.PreferencesGroup(title="Notas da Última Versão ZeravoOS (GitHub)")
+        self.notes_group = Adw.PreferencesGroup(title=T("release_notes"))
         self.notes_label = Gtk.Label(label="", xalign=0, wrap=True)
         self.notes_label.add_css_class("caption")
         self.notes_label.set_margin_top(8)
@@ -147,7 +151,7 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         self.notes_group.set_visible(False)
         root.append(self.notes_group)
 
-        self.expander = Gtk.Expander(label="Registro da atualização do ZeravoOS")
+        self.expander = Gtk.Expander(label=T("sys_log"))
         self.log_buf = Gtk.TextBuffer()
         tv = Gtk.TextView(buffer=self.log_buf, editable=False, monospace=True)
         tv.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
@@ -167,12 +171,12 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
             return
         self.busy = True
         self.local_ver = read_local_version()
-        self.hero_row.set_subtitle(f"Versão instalada: {self.local_ver}")
+        self.hero_row.set_subtitle(T("installed_ver", v=self.local_ver))
         self.btn_check.set_sensitive(False)
         self.btn_install.set_sensitive(False)
         self.spinner.start()
-        self.status_row.set_title("Buscando novas versões do ZeravoOS...")
-        self.status_row.set_subtitle("Consultando GitHub Releases (pacotes e segurança ficam no Atualizador de Aplicativos)")
+        self.status_row.set_title(T("checking_zeravo"))
+        self.status_row.set_subtitle(T("checking_zeravo_sub"))
 
         def worker():
             tag = None
@@ -216,19 +220,19 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
             self.notes_group.set_visible(True)
 
         if err and not tag:
-            self.status_row.set_title("Não foi possível consultar o servidor do ZeravoOS")
-            self.status_row.set_subtitle("Verifique sua conexão com a internet e tente novamente")
-            self.btn_install.set_label("Indisponível")
+            self.status_row.set_title(T("server_unavail"))
+            self.status_row.set_subtitle(T("check_net"))
+            self.btn_install.set_label("—")
             self.btn_install.set_sensitive(False)
         elif self.has_release_update:
-            self.status_row.set_title(f"Nova versão do ZeravoOS disponível: {tag}")
-            self.status_row.set_subtitle(f"Atualizar de {self.local_ver} para {tag}")
-            self.btn_install.set_label(f"Atualizar para {tag}")
+            self.status_row.set_title(T("new_ver_avail", tag=tag))
+            self.status_row.set_subtitle(T("upd_from_to", cur=self.local_ver, tag=tag))
+            self.btn_install.set_label(T("upd_to_btn", tag=tag))
             self.btn_install.set_sensitive(True)
         else:
-            self.status_row.set_title("O ZeravoOS está atualizado")
-            self.status_row.set_subtitle(f"Você já está na versão mais recente ({self.local_ver})")
-            self.btn_install.set_label("Atualizado")
+            self.status_row.set_title(T("zeravo_up_to_date"))
+            self.status_row.set_subtitle(T("zeravo_latest_sub", v=self.local_ver))
+            self.btn_install.set_label(T("up_to_date"))
             self.btn_install.set_sensitive(False)
 
         if os.path.exists("/var/run/reboot-required"):
@@ -357,8 +361,8 @@ echo "ZeravoOS atualizado para $TAG com sucesso!"
         self.expander.set_visible(True)
         self.log_buf.set_text("")
         self.spinner.start()
-        self.status_row.set_title("Baixando e instalando atualização do sistema...")
-        self.status_row.set_subtitle("Não desligue o computador durante o processo")
+        self.status_row.set_title(T("downloading_sys"))
+        self.status_row.set_subtitle(T("do_not_poweroff"))
 
         def pulse():
             if self.busy:
@@ -381,24 +385,24 @@ echo "ZeravoOS atualizado para $TAG com sucesso!"
         self.btn_check.set_sensitive(True)
         if ok:
             self.local_ver = read_local_version()
-            self.hero_row.set_subtitle(f"Versão instalada: {self.local_ver}")
-            self.status_row.set_title(f"Atualização para {self.local_ver} concluída! Reinício recomendado")
-            self.status_row.set_subtitle("Clique em 'Reiniciar Agora' para aplicar todas as novidades")
+            self.hero_row.set_subtitle(T("installed_ver", v=self.local_ver))
+            self.status_row.set_title(T("sys_done", v=self.local_ver))
+            self.status_row.set_subtitle(T("sys_done_sub"))
             self.btn_reboot.set_visible(True)
-            self.toast_overlay.add_toast(Adw.Toast.new(f"ZeravoOS atualizado para {self.local_ver}! Você já pode reiniciar."))
+            self.toast_overlay.add_toast(Adw.Toast.new(T("sys_done", v=self.local_ver)))
         else:
             self.btn_install.set_sensitive(True)
-            self.status_row.set_title("Falha ao instalar atualização do sistema")
-            self.status_row.set_subtitle("Verifique o registro abaixo para mais detalhes")
+            self.status_row.set_title(T("sys_fail"))
+            self.status_row.set_subtitle(T("upd_err_sub"))
 
     def confirm_reboot(self):
         dlg = Adw.MessageDialog(
             transient_for=self,
-            heading="Reiniciar o ZeravoOS?",
-            body="O sistema será reiniciado agora para concluir a atualização."
+            heading=T("reboot_q"),
+            body=T("reboot_body")
         )
-        dlg.add_response("cancel", "Depois")
-        dlg.add_response("reboot", "Reiniciar Agora")
+        dlg.add_response("cancel", T("later"))
+        dlg.add_response("reboot", T("reboot_now"))
         dlg.set_response_appearance("reboot", Adw.ResponseAppearance.DESTRUCTIVE)
 
         def on_resp(_d, resp):

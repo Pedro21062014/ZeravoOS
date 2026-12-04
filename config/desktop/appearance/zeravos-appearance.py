@@ -7,7 +7,11 @@ theme-synced Dock/Taskbar, Brazil & Cupertino wallpapers, fonts, and animations.
 import os
 import shutil
 import subprocess
+import sys
 import gi
+
+sys.path.insert(0, "/usr/local/lib/zeravos")
+from i18n import T
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -59,7 +63,7 @@ CSS = """
 
 class AppearanceWindow(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Appearance")
+        super().__init__(application=app, title=T("app_title"))
         self.set_icon_name("zeravos-appearance")
         self.set_default_size(760, 600)
 
@@ -83,13 +87,13 @@ class AppearanceWindow(Adw.ApplicationWindow):
         toolbar_view.add_top_bar(header)
         toolbar_view.set_content(stack)
 
-        p1 = stack.add_titled(self._build_layouts_page(), "layouts", "Layouts & Tema")
+        p1 = stack.add_titled(self._build_layouts_page(), "layouts", T("tab_layouts"))
         p1.set_icon_name("view-grid-symbolic")
 
-        p2 = stack.add_titled(self._build_wallpapers_page(), "wallpapers", "Wallpapers")
+        p2 = stack.add_titled(self._build_wallpapers_page(), "wallpapers", T("tab_wallpapers"))
         p2.set_icon_name("preferences-desktop-wallpaper-symbolic")
 
-        p3 = stack.add_titled(self._build_fonts_dock_page(), "fonts", "Fontes & Efeitos")
+        p3 = stack.add_titled(self._build_fonts_dock_page(), "fonts", T("tab_fonts_fx"))
         p3.set_icon_name("preferences-desktop-font-symbolic")
 
         self._iface_settings = Gio.Settings.new("org.gnome.desktop.interface")
@@ -134,7 +138,7 @@ class AppearanceWindow(Adw.ApplicationWindow):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=22)
         clamp.set_child(root)
 
-        lbl = Gtk.Label(label="Layout do Sistema", xalign=0)
+        lbl = Gtk.Label(label=T("sys_layout"), xalign=0)
         lbl.add_css_class("title-3")
         root.append(lbl)
 
@@ -143,9 +147,9 @@ class AppearanceWindow(Adw.ApplicationWindow):
         root.append(grid)
 
         layouts = [
-            ("macOS Cupertino", "Dock flutuante animado\nBotões à esquerda", "macos", "computer-symbolic"),
-            ("Windows 11", "Barra inferior completa\nBotões à direita", "windows", "view-app-grid-symbolic"),
-            ("ZeravoOS Classic", "Dock lateral esquerda\nBotões à direita", "ubuntu", "sidebar-show-symbolic"),
+            ("macOS Cupertino", "Dock · Cupertino", "macos", "computer-symbolic"),
+            ("Windows 11", "Taskbar · Bottom", "windows", "view-app-grid-symbolic"),
+            ("ZeravoOS Classic", "Sidebar · Left", "ubuntu", "sidebar-show-symbolic"),
         ]
 
         for title, subtitle, lid, icon_name in layouts:
@@ -174,19 +178,19 @@ class AppearanceWindow(Adw.ApplicationWindow):
             grid.append(btn)
 
         mode_group = Adw.PreferencesGroup(
-            title="Tema do Sistema",
-            description="Janelas, barra superior, Dock e barra inferior acompanham automaticamente o tema"
+            title=T("sys_theme"),
+            description=T("sys_theme_desc")
         )
         root.append(mode_group)
 
-        mode_row = Adw.ActionRow(title="Estilo de Cor")
+        mode_row = Adw.ActionRow(title=T("color_style"))
         mode_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10, valign=Gtk.Align.CENTER)
 
-        self.btn_dark = Gtk.Button(label="Modo Escuro (Dark)")
+        self.btn_dark = Gtk.Button(label=T("dark_mode"))
         self.btn_dark.add_css_class("pill")
         self.btn_dark.connect("clicked", lambda _b: self.apply_theme("dark"))
 
-        self.btn_light = Gtk.Button(label="Modo Claro (Light)")
+        self.btn_light = Gtk.Button(label=T("light_mode"))
         self.btn_light.add_css_class("pill")
         self.btn_light.connect("clicked", lambda _b: self.apply_theme("light"))
 
@@ -196,21 +200,21 @@ class AppearanceWindow(Adw.ApplicationWindow):
         mode_group.add(mode_row)
 
         shortcuts_group = Adw.PreferencesGroup(
-            title="Atalhos de Teclado",
-            description="Alterne entre atalhos do Windows (Win+V, Win+E, Win+D, Win+Shift+S), macOS ou Linux — juntos ou separados do layout"
+            title=T("kb_shortcuts"),
+            description=T("kb_desc")
         )
         root.append(shortcuts_group)
 
         self.sync_shortcuts_row = Adw.SwitchRow(
-            title="Acompanhar o Layout automaticamente",
-            subtitle="Ao trocar o visual acima, aplica os atalhos correspondentes (desative para misturar)"
+            title=T("kb_sync"),
+            subtitle=T("kb_sync_sub")
         )
         self.sync_shortcuts_row.set_active(True)
         shortcuts_group.add(self.sync_shortcuts_row)
 
         sc_row = Adw.ActionRow(
-            title="Perfil de Atalhos Ativo",
-            subtitle="Win+V (Windows) ou Super+Shift+V (macOS/Linux) abre o Histórico de Cópias"
+            title=T("kb_active"),
+            subtitle=T("kb_active_sub")
         )
         sc_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, valign=Gtk.Align.CENTER)
         self.shortcut_buttons = {}
@@ -297,14 +301,11 @@ class AppearanceWindow(Adw.ApplicationWindow):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
         clamp.set_child(root)
 
-        font_group = Adw.PreferencesGroup(
-            title="Fontes & Escala",
-            description="Tipografia da interface, terminal e fator de escala"
-        )
+        font_group = Adw.PreferencesGroup(title=T("fonts_scale"))
         root.append(font_group)
 
         iface_fonts = ["Inter 10", "Inter 11", "Ubuntu 10", "Cantarell 10", "DejaVu Sans 10"]
-        iface_row = Adw.ComboRow(title="Fonte da Interface")
+        iface_row = Adw.ComboRow(title="UI Font")
         iface_row.set_model(Gtk.StringList.new(iface_fonts))
         iface_row.connect("notify::selected", lambda r, _p: gset(
             "org.gnome.desktop.interface", "font-name", iface_fonts[r.get_selected()]
@@ -312,14 +313,14 @@ class AppearanceWindow(Adw.ApplicationWindow):
         font_group.add(iface_row)
 
         mono_fonts = ["JetBrains Mono 10", "JetBrains Mono 11", "Ubuntu Mono 11", "DejaVu Sans Mono 10"]
-        mono_row = Adw.ComboRow(title="Fonte Monospace (Terminal)")
+        mono_row = Adw.ComboRow(title="Monospace Font")
         mono_row.set_model(Gtk.StringList.new(mono_fonts))
         mono_row.connect("notify::selected", lambda r, _p: gset(
             "org.gnome.desktop.interface", "monospace-font-name", mono_fonts[r.get_selected()]
         ))
         font_group.add(mono_row)
 
-        scale_row = Adw.ActionRow(title="Escala de Texto")
+        scale_row = Adw.ActionRow(title="Text Scaling")
         scale_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, valign=Gtk.Align.CENTER)
         for lbl, val in [("90%", "0.9"), ("100%", "1.0"), ("115%", "1.15"), ("125%", "1.25")]:
             b = Gtk.Button(label=lbl)
@@ -328,10 +329,7 @@ class AppearanceWindow(Adw.ApplicationWindow):
         scale_row.add_suffix(scale_box)
         font_group.add(scale_row)
 
-        dock_group = Adw.PreferencesGroup(
-            title="Dock & Animações macOS",
-            description="Ampliação parabólica ao passar o mouse, efeito Magic Lamp ao minimizar e Lixeira"
-        )
+        dock_group = Adw.PreferencesGroup(title=T("dock_anim_grp"))
         root.append(dock_group)
 
         d2d_schema = "org.gnome.shell.extensions.dash2dock-lite"
@@ -346,7 +344,7 @@ class AppearanceWindow(Adw.ApplicationWindow):
         cur_trash = gget(d2d_schema, "trash-icon") != "false"
         lamp_uuid = "compiz-alike-magic-lamp-effect@hermes83.github.com"
 
-        mag_row = Adw.ActionRow(title="Ampliação do Dock ao passar o mouse")
+        mag_row = Adw.ActionRow(title=T("dock_mag"))
         self.mag_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.0, 0.8, 0.05)
         self.mag_scale.set_size_request(210, -1)
         self.mag_scale.set_value(cur_mag)
@@ -366,7 +364,7 @@ class AppearanceWindow(Adw.ApplicationWindow):
         mag_row.add_suffix(self.mag_scale)
         dock_group.add(mag_row)
 
-        self.hover_row = Adw.SwitchRow(title="Animação estilo macOS no Dock (Zoom + Elevação)")
+        self.hover_row = Adw.SwitchRow(title=T("dock_macos_anim"))
         self.hover_row.set_active(cur_anim)
 
         def on_hover_toggled(r, _p):
@@ -385,7 +383,6 @@ class AppearanceWindow(Adw.ApplicationWindow):
                     gset(d2d_schema, "open-app-animation", "true")
                     gset(d2d_schema, "animation-magnify", mag_v)
                     gset(d2d_schema, "animation-rise", "0.35")
-                    self._toast("Animação macOS do Dock ativada")
                 else:
                     self.mag_scale.set_value(0.0)
                     gset(d2d_schema, "animate-icons", "false")
@@ -393,52 +390,39 @@ class AppearanceWindow(Adw.ApplicationWindow):
                     gset(d2d_schema, "open-app-animation", "false")
                     gset(d2d_schema, "animation-magnify", "0.0")
                     gset(d2d_schema, "animation-rise", "0.0")
-                    self._toast("Animação macOS do Dock desativada")
             finally:
                 self._updating_dock_ui = False
 
         self.hover_row.connect("notify::active", on_hover_toggled)
         dock_group.add(self.hover_row)
 
-        anim_row = Adw.SwitchRow(
-            title="Animação Magic Lamp ao minimizar",
-            subtitle="Efeito gênio estilo macOS ao minimizar e restaurar janelas"
-        )
+        anim_row = Adw.SwitchRow(title=T("magic_lamp"))
         anim_row.set_active(lamp_uuid in enabled_exts)
         anim_row.connect("notify::active", lambda r, _p: self._toggle_extension(
             lamp_uuid, r.get_active(), "Magic Lamp"
         ))
         dock_group.add(anim_row)
 
-        trash_row = Adw.SwitchRow(title="Mostrar Lixeira no Dock")
+        trash_row = Adw.SwitchRow(title=T("show_trash"))
         trash_row.set_active(cur_trash)
         trash_row.connect("notify::active", lambda r, _p: gset(
             d2d_schema, "trash-icon", "true" if r.get_active() else "false"
         ))
         dock_group.add(trash_row)
 
-        effects_group = Adw.PreferencesGroup(
-            title="Efeitos 3D & Janelas",
-            description="Efeitos visuais extras para área de trabalho e janelas"
-        )
+        effects_group = Adw.PreferencesGroup(title=T("fx_3d_grp"))
         root.append(effects_group)
 
         cube_uuid = "desktop-cube@schneegans.github.com"
-        cube_row = Adw.SwitchRow(
-            title="Cubo 3D ao trocar de Workspace",
-            subtitle="Gira as áreas de trabalho em um cubo 3D interativo"
-        )
+        cube_row = Adw.SwitchRow(title=T("cube_3d"))
         cube_row.set_active(cube_uuid in enabled_exts)
         cube_row.connect("notify::active", lambda r, _p: self._toggle_extension(
-            cube_uuid, r.get_active(), "Cubo 3D"
+            cube_uuid, r.get_active(), "3D Cube"
         ))
         effects_group.add(cube_row)
 
         wobbly_uuid = "compiz-windows-effect@hermes83.github.com"
-        wobbly_row = Adw.SwitchRow(
-            title="Janelas Gelatina (estilo Zorin OS)",
-            subtitle="Efeito elástico suave ao mover e maximizar janelas"
-        )
+        wobbly_row = Adw.SwitchRow(title=T("wobbly_win"))
         wobbly_row.set_active(wobbly_uuid in enabled_exts)
         wobbly_row.connect("notify::active", lambda r, _p: self._toggle_extension(
             wobbly_uuid, r.get_active(), "Janelas Gelatina"

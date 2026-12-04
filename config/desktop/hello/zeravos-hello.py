@@ -5,8 +5,12 @@ ZeravoOS Hello — Segurança, Biometria (fprintd), Chaves FIDO2 (pam-u2f) e Pas
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import gi
+
+sys.path.insert(0, "/usr/local/lib/zeravos")
+from i18n import T
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -26,7 +30,7 @@ def run_privileged(cmd_list):
 
 class HelloWindow(Adw.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="ZeravoOS Hello")
+        super().__init__(application=app, title=T("hello_title"))
         self.set_icon_name("zeravos-hello")
         self.set_default_size(680, 560)
 
@@ -37,7 +41,7 @@ class HelloWindow(Adw.ApplicationWindow):
         self.toast_overlay.set_child(toolbar)
 
         header = Adw.HeaderBar()
-        btn_refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Atualizar status")
+        btn_refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=T("refresh"))
         btn_refresh.connect("clicked", lambda _b: self.refresh_status())
         header.pack_start(btn_refresh)
         toolbar.add_top_bar(header)
@@ -53,8 +57,8 @@ class HelloWindow(Adw.ApplicationWindow):
         # Hero banner
         hero_grp = Adw.PreferencesGroup()
         hero_row = Adw.ActionRow(
-            title="ZeravoOS Hello — Autenticação Segura",
-            subtitle="Biometria, Chaves FIDO2 e Passkeys integrados ao Chaveiro do Sistema e ao Navegador"
+            title=T("hello_hero"),
+            subtitle=T("hello_sub")
         )
         ico = Gtk.Image.new_from_icon_name("zeravos-hello")
         ico.set_pixel_size(44)
@@ -63,17 +67,14 @@ class HelloWindow(Adw.ApplicationWindow):
         root.append(hero_grp)
 
         # 1. Fingerprint / Biometrics
-        fp_grp = Adw.PreferencesGroup(
-            title="Impressão Digital (Biometria)",
-            description="Desbloqueie o ZeravoOS, autorize sudo e confirmações do sistema com o leitor biométrico"
-        )
-        self.fp_row = Adw.ActionRow(title="Leitor Biométrico", subtitle="Verificando hardware...")
+        fp_grp = Adw.PreferencesGroup(title=T("fp_grp"))
+        self.fp_row = Adw.ActionRow(title=T("fp_grp"), subtitle="...")
         fp_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, valign=Gtk.Align.CENTER)
-        self.btn_fp_enroll = Gtk.Button(label="Cadastrar Digital")
+        self.btn_fp_enroll = Gtk.Button(label=T("fp_enroll"))
         self.btn_fp_enroll.add_css_class("pill")
         self.btn_fp_enroll.add_css_class("suggested-action")
         self.btn_fp_enroll.connect("clicked", lambda _b: self.enroll_fingerprint())
-        self.btn_fp_clear = Gtk.Button(label="Remover")
+        self.btn_fp_clear = Gtk.Button(label=T("remove"))
         self.btn_fp_clear.add_css_class("pill")
         self.btn_fp_clear.connect("clicked", lambda _b: self.clear_fingerprints())
         fp_box.append(self.btn_fp_enroll)
@@ -83,26 +84,17 @@ class HelloWindow(Adw.ApplicationWindow):
         root.append(fp_grp)
 
         # 2. Passkeys & FIDO2 Security Keys
-        pk_grp = Adw.PreferencesGroup(
-            title="Passkeys & Chaves de Segurança (FIDO2 / WebAuthn)",
-            description="Autenticação sem senha em sites (Google, GitHub, Microsoft) e no login do sistema"
-        )
-        self.u2f_row = Adw.ActionRow(
-            title="Chave de Segurança USB (FIDO2 / YubiKey)",
-            subtitle="Verificando registro local..."
-        )
-        btn_u2f = Gtk.Button(label="Registrar Chave FIDO2")
+        pk_grp = Adw.PreferencesGroup(title=T("pk_grp"))
+        self.u2f_row = Adw.ActionRow(title="FIDO2 / YubiKey", subtitle="...")
+        btn_u2f = Gtk.Button(label=T("u2f_reg"))
         btn_u2f.add_css_class("pill")
         btn_u2f.set_valign(Gtk.Align.CENTER)
         btn_u2f.connect("clicked", lambda _b: self.register_u2f_key())
         self.u2f_row.add_suffix(btn_u2f)
         pk_grp.add(self.u2f_row)
 
-        brave_row = Adw.ActionRow(
-            title="Passkeys no Navegador Brave",
-            subtitle="Gerencie suas Chaves de Acesso (Passkeys) sincronizadas e protegidas pelo Chaveiro do Sistema"
-        )
-        btn_brave = Gtk.Button(label="Abrir Passkeys")
+        brave_row = Adw.ActionRow(title="Brave Passkeys", subtitle="WebAuthn / Passkeys")
+        btn_brave = Gtk.Button(label=T("open_passkeys"))
         btn_brave.add_css_class("pill")
         btn_brave.add_css_class("suggested-action")
         btn_brave.set_valign(Gtk.Align.CENTER)
@@ -112,12 +104,9 @@ class HelloWindow(Adw.ApplicationWindow):
         root.append(pk_grp)
 
         # 3. System Keyring & Account Security
-        kr_grp = Adw.PreferencesGroup(
-            title="Chaveiro do Sistema & Senha da Conta",
-            description="O GNOME Keyring protege automaticamente senhas de Wi-Fi, navegador e certificados"
-        )
-        self.kr_row = Adw.ActionRow(title="GNOME Keyring", subtitle="Verificando...")
-        btn_users = Gtk.Button(label="Configurações de Conta")
+        kr_grp = Adw.PreferencesGroup(title=T("kr_grp"))
+        self.kr_row = Adw.ActionRow(title="GNOME Keyring", subtitle="...")
+        btn_users = Gtk.Button(label=T("acct_settings"))
         btn_users.add_css_class("pill")
         btn_users.set_valign(Gtk.Align.CENTER)
         btn_users.connect("clicked", lambda _b: subprocess.Popen(["gnome-control-center", "system"]))

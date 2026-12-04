@@ -1,7 +1,11 @@
 [Desktop Entry]
 Name=ZeravoOS System Update
 Name[pt_BR]=Atualização do Sistema ZeravoOS
-Comment=Buscar atualizações do sistema ZeravoOS, baixar e reiniciar
+Name[es]=Actualización del Sistema ZeravoOS
+Name[fr]=Mise à jour du système ZeravoOS
+Name[de]=ZeravoOS-Systemupdate
+Comment=Check and install official ZeravoOS system releases
+Comment[pt_BR]=Buscar e instalar novas versões oficiais do sistema ZeravoOS
 Exec=/usr/local/bin/zeravos-system-updater
 Icon=zeravos-system-updater
 Terminal=false
