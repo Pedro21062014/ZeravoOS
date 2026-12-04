@@ -105,6 +105,7 @@ apt-get install -y --no-install-recommends \
     grub-efi-amd64-bin \
     grub-common \
     network-manager \
+    systemd-resolved \
     wireless-tools \
     wpasupplicant \
     zram-config
@@ -205,7 +206,7 @@ DefaultTimeoutStopSec=5s
 SD_FAST_EOF
 
 # Enable services
-systemctl enable NetworkManager
+systemctl enable NetworkManager systemd-resolved
 systemctl enable bluetooth power-profiles-daemon 2>/dev/null || true
 ln -sf /lib/systemd/system/gdm.service /etc/systemd/system/display-manager.service
 echo "/usr/sbin/gdm3" > /etc/X11/default-display-manager
@@ -461,47 +462,61 @@ for xsf in "$CHROOT/usr/share/xsessions/ubuntu.desktop" "$CHROOT/usr/share/xsess
 done
 chroot "$CHROOT" update-desktop-database /usr/share/applications || true
 
-# Fix GNOME 46 Quick Settings side-arrow buttons (Zorin OS-inspired clean divider & aligned box, keeping existing arrow & sliders)
+# Fix GNOME 46 Quick Settings side-arrow buttons (Zorin OS-style rounded-rect split button with clean gap, keeping existing chevron & sliders)
 for wt in WhiteSur-Dark WhiteSur-Light; do
     gs_css="$CHROOT/usr/share/themes/$wt/gnome-shell/gnome-shell.css"
-    if [ -f "$gs_css" ] && ! grep -q "zeravos-qs-fix" "$gs_css"; then
-        if [ "$wt" = "WhiteSur-Dark" ]; then
-            DIV_COLOR="rgba(255, 255, 255, 0.14)"
-        else
-            DIV_COLOR="rgba(0, 0, 0, 0.12)"
-        fi
-        cat >> "$gs_css" << QS_CSS_EOF
+    if [ -f "$gs_css" ]; then
+        sed -i '/\/\* zeravos-qs-fix \*\//,$d' "$gs_css"
+        cat >> "$gs_css" << 'QS_CSS_EOF'
 
 /* zeravos-qs-fix */
 .quick-settings {
-  min-width: 28.5em;
+  min-width: 28.5em !important;
 }
 .quick-settings-grid {
-  spacing-rows: 10px;
-  spacing-columns: 10px;
+  spacing-rows: 10px !important;
+  spacing-columns: 10px !important;
 }
 .quick-toggle, .quick-toggle-has-menu {
-  border-radius: 14px;
-  min-width: 12.6em;
-  max-width: 12.6em;
-  min-height: 3.3em;
+  border-radius: 10px !important;
+  min-width: 12.6em !important;
+  max-width: 12.6em !important;
+  min-height: 3.35em !important;
 }
-.quick-toggle-has-menu {
-  overflow: hidden;
+.quick-toggle-has-menu .quick-toggle,
+.quick-toggle-has-menu .quick-toggle:ltr,
+.quick-toggle-has-menu .quick-toggle:rtl {
+  min-width: 0 !important;
+  max-width: 999px !important;
 }
-.quick-toggle-has-menu .quick-toggle {
-  min-width: 0;
-  max-width: 999px;
-  border-radius: 14px 0 0 14px;
+.quick-toggle-has-menu .quick-toggle:ltr {
+  border-radius: 10px 0 0 10px !important;
 }
-.quick-toggle-has-menu .quick-toggle:last-child {
-  border-radius: 14px;
+.quick-toggle-has-menu .quick-toggle:rtl {
+  border-radius: 0 10px 10px 0 !important;
 }
-.quick-toggle-has-menu .quick-toggle-menu-button {
-  min-width: 2.3em;
-  padding: 0 0.65em;
-  border-radius: 0 14px 14px 0;
-  border-left: 1px solid $DIV_COLOR;
+.quick-toggle-has-menu .quick-toggle:ltr:last-child,
+.quick-toggle-has-menu .quick-toggle:rtl:last-child {
+  border-radius: 10px !important;
+}
+.quick-toggle-has-menu .quick-toggle-separator {
+  width: 2px !important;
+  background-color: transparent !important;
+}
+.quick-toggle-has-menu .quick-toggle-menu-button,
+.quick-toggle-has-menu .quick-toggle-menu-button:ltr {
+  min-width: 2.35em !important;
+  padding: 0 0.65em !important;
+  border-radius: 0 10px 10px 0 !important;
+  border: none !important;
+  border-left-width: 0 !important;
+}
+.quick-toggle-has-menu .quick-toggle-menu-button:rtl {
+  min-width: 2.35em !important;
+  padding: 0 0.65em !important;
+  border-radius: 10px 0 0 10px !important;
+  border: none !important;
+  border-right-width: 0 !important;
 }
 QS_CSS_EOF
     fi
@@ -660,7 +675,7 @@ chroot "$CHROOT" /bin/bash -e << 'CLEAN_EOF'
 apt-get autoremove -y
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
-rm -f /etc/resolv.conf
+ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 CLEAN_EOF
 
 # 5. Prepare ISO directory (kernel, initrd, squashfs, grub)
