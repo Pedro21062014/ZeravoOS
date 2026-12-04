@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=ZeravoOS Hello
+Name[pt_BR]=ZeravoOS Hello (Biometria & Passkeys)
+Comment=Configurar Impressão Digital, Chaves de Segurança FIDO2 e Passkeys no navegador
+Exec=/usr/local/bin/zeravos-hello
+Icon=zeravos-hello
+Terminal=false
+Type=Application
+Categories=System;Settings;Security;GTK;
+StartupNotify=true
+StartupWMClass=org.zeravos.Hello

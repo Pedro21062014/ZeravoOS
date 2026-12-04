@@ -735,10 +735,38 @@ export default class ZeravoDesktopExtension extends Extension {
         try {
             if (Main.overview.visible) {
                 this._hideSnapLayouts();
+                this._hidePreviewImmediate();
                 return;
             }
             const [px, py, mods] = global.get_pointer();
-            // Do not trigger while dragging/pressing a mouse button
+
+            // Cancel pending hover preview or hide visible preview if pointer left both dock icon and preview box
+            if (this._hoverTimer && this._hoveredItem) {
+                const targetActor = this._hoveredItem._icon || this._hoveredItem;
+                if (!this._isPointInActor(px, py, targetActor)) {
+                    GLib.source_remove(this._hoverTimer);
+                    this._hoverTimer = 0;
+                    this._hoveredItem = null;
+                }
+            }
+            if (this._previewBox && this._previewBox.visible) {
+                const inBox = this._isPointInActor(px, py, this._previewBox);
+                const inIcon = this._hoveredItem
+                    ? this._isPointInActor(px, py, this._hoveredItem._icon || this._hoveredItem)
+                    : false;
+                if (inBox || inIcon) {
+                    this._previewOutTicks = 0;
+                } else {
+                    this._previewOutTicks = (this._previewOutTicks || 0) + 1;
+                    if (this._previewOutTicks >= 2) {
+                        this._previewOutTicks = 0;
+                        this._hoveredItem = null;
+                        this._hidePreviewImmediate();
+                    }
+                }
+            }
+
+            // Do not trigger Snap Layouts while dragging/pressing a mouse button
             if (mods & (Clutter.ModifierType.BUTTON1_MASK | Clutter.ModifierType.BUTTON3_MASK)) {
                 this._snapHoverTicks = 0;
                 return;

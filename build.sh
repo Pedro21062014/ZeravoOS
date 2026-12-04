@@ -141,6 +141,11 @@ apt-get install -y --no-install-recommends \
     brightnessctl \
     gnome-keyring \
     libpam-gnome-keyring \
+    fprintd \
+    libpam-fprintd \
+    libfido2-1 \
+    pamu2fcfg \
+    libpam-u2f \
     network-manager-gnome \
     policykit-desktop-privileges \
     gvfs \
@@ -324,6 +329,31 @@ new2 = """      this._snapToContainerEdge(this, this.dash, true);
       }"""
 assert old2 in s, "anchor2 not found in dock.js"
 s = s.replace(old2, new2, 1)
+
+old3 = """      Main.layoutManager.addChrome(this, {
+        affectsStruts: false,
+        // affectsInputRegion: false,
+        trackFullscreen: true,
+      });"""
+new3 = """      Main.layoutManager.addChrome(this, {
+        affectsStruts: false,
+        affectsInputRegion: false,
+        trackFullscreen: true,
+      });
+      Main.layoutManager._trackActor(this.dash, {
+        affectsStruts: false,
+        affectsInputRegion: true,
+        trackFullscreen: false,
+      });"""
+assert old3 in s, "anchor3 not found in dock.js"
+s = s.replace(old3, new3, 1)
+
+old4 = "      Main.layoutManager.removeChrome(this);"
+new4 = """      Main.layoutManager._untrackActor(this.dash);
+      Main.layoutManager.removeChrome(this);"""
+assert old4 in s, "anchor4 not found in dock.js"
+s = s.replace(old4, new4, 1)
+
 open(p, "w", encoding="utf-8").write(s)
 D2D_PATCH_EOF
 
@@ -404,6 +434,7 @@ x-scheme-handler/zeravos-appearance=zeravos-appearance-handler.desktop
 x-scheme-handler/zeravos-app-manager=zeravos-app-manager-handler.desktop
 x-scheme-handler/zeravos-shortcuts=zeravos-shortcuts-handler.desktop
 MIME_EOF
+cp "$CHROOT/etc/skel/.config/mimeapps.list" "$CHROOT/etc/xdg/mimeapps.list"
 
 # ZeravoOS Clipboard History (Text & Images) + Autostart Daemon
 cp "$REPO_DIR/config/desktop/clipboard/zeravos-clipboard.py" "$CHROOT/usr/local/bin/zeravos-clipboard"
@@ -415,6 +446,11 @@ cp "$REPO_DIR/config/desktop/clipboard/zeravos-clipboard-daemon.desktop" "$CHROO
 cp "$REPO_DIR/config/desktop/shortcuts/zeravos-shortcuts.py" "$CHROOT/usr/local/bin/zeravos-shortcuts"
 chmod +x "$CHROOT/usr/local/bin/zeravos-shortcuts"
 cp "$REPO_DIR/config/desktop/shortcuts/zeravos-shortcuts-handler.desktop" "$CHROOT/usr/share/applications/zeravos-shortcuts-handler.desktop"
+
+# ZeravoOS Hello (Biometrics, FIDO2 Security Keys & Passkeys)
+cp "$REPO_DIR/config/desktop/hello/zeravos-hello.py" "$CHROOT/usr/local/bin/zeravos-hello"
+chmod +x "$CHROOT/usr/local/bin/zeravos-hello"
+cp "$REPO_DIR/config/desktop/hello/zeravos-hello.desktop" "$CHROOT/usr/share/applications/zeravos-hello.desktop"
 
 # ZeravoOS App Updater & System Updater
 cp "$REPO_DIR/config/desktop/updater/zeravos-app-updater.py" "$CHROOT/usr/local/bin/zeravos-app-updater"
@@ -431,6 +467,7 @@ cp "$REPO_DIR/config/desktop/updater/zeravos-system-updater.desktop" "$CHROOT/us
 mkdir -p "$CHROOT/usr/share/icons/hicolor/256x256/apps" "$CHROOT/usr/share/icons/hicolor/scalable/apps" "$CHROOT/usr/local/share/applications"
 cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-file-explorer.svg"
 cp "$REPO_DIR/assets/icons/zeravos-appearance.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg"
+cp "$REPO_DIR/assets/icons/zeravos-hello.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-hello.svg"
 cp "$REPO_DIR/assets/icons/zeravos-clipboard.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-clipboard.png"
 cp "$REPO_DIR/assets/icons/zeravos-app-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-app-updater.png"
 cp "$REPO_DIR/assets/icons/zeravos-system-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-system-updater.png"
@@ -551,13 +588,40 @@ QS_CSS_EOF
     fi
 done
 
-# Ensure GtkLinkButton pills in GNOME Settings (Desinstalar & Abrir Appearance) look like native theme buttons
+# Ensure GtkLinkButton pills in GNOME Settings (Desinstalar, Abrir Appearance & Atalhos) look like native theme buttons
 for wt in WhiteSur-Dark WhiteSur-Light; do
+    if [ "$wt" = "WhiteSur-Dark" ]; then
+        NP_BG="rgba(255, 255, 255, 0.12)"
+        NP_HOV="rgba(255, 255, 255, 0.20)"
+        NP_FG="#f3f4f6"
+    else
+        NP_BG="rgba(0, 0, 0, 0.08)"
+        NP_HOV="rgba(0, 0, 0, 0.14)"
+        NP_FG="#111827"
+    fi
     for cssf in "$CHROOT/usr/share/themes/$wt/gtk-4.0/gtk.css" "$CHROOT/usr/share/themes/$wt/gtk-4.0/gtk-dark.css"; do
-        if [ -f "$cssf" ] && ! grep -q "zeravos-link-pill" "$cssf"; then
-            cat >> "$cssf" << 'ZCSS_EOF'
+        if [ -f "$cssf" ]; then
+            sed -i '/\/\* zeravos-link-pill \*\//,$d' "$cssf"
+            cat >> "$cssf" << ZCSS_EOF
 
 /* zeravos-link-pill */
+button.link.pill {
+    background-color: $NP_BG;
+    background-image: none;
+    color: $NP_FG;
+    border: none;
+    border-radius: 9999px;
+    padding: 7px 16px;
+    font-weight: 600;
+    text-decoration: none;
+}
+button.link.pill:hover {
+    background-color: $NP_HOV;
+}
+button.link.pill label {
+    color: $NP_FG;
+    text-decoration: none;
+}
 button.link.pill.destructive-action,
 button.link.destructive-action {
     background-color: #e01b24;

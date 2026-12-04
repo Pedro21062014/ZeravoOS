@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="helloBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06B6D4"/>
+      <stop offset="55%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#4338CA"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#helloBg)"/>
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1.5"/>
+  <!-- Shield outline -->
+  <path d="M32 13l15 6v12c0 10.5-6.4 17.8-15 20-8.6-2.2-15-9.5-15-20V19l15-6z" fill="#FFFFFF" fill-opacity="0.16" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
+  <!-- Fingerprint / Passkey arcs inside shield -->
+  <path d="M25 32a7 7 0 0 1 14 0c0 4-1.2 7.5-3 9.5" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M28.5 32a3.5 3.5 0 0 1 7 0c0 3-.8 5.8-2.2 8" fill="none" stroke="#BAE6FD" stroke-width="2.3" stroke-linecap="round"/>
+  <path d="M32 32v5" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round"/>
+</svg>
