@@ -461,24 +461,47 @@ for xsf in "$CHROOT/usr/share/xsessions/ubuntu.desktop" "$CHROOT/usr/share/xsess
 done
 chroot "$CHROOT" update-desktop-database /usr/share/applications || true
 
-# Fix GNOME 46 Quick Settings overlapping arrows in WhiteSur Shell themes
-# (St ignores min-width: auto / max-width: auto, causing .quick-toggle-has-menu arrows to overflow)
+# Fix GNOME 46 Quick Settings side-arrow buttons (Zorin OS-inspired clean divider & aligned box, keeping existing arrow & sliders)
 for wt in WhiteSur-Dark WhiteSur-Light; do
     gs_css="$CHROOT/usr/share/themes/$wt/gnome-shell/gnome-shell.css"
     if [ -f "$gs_css" ] && ! grep -q "zeravos-qs-fix" "$gs_css"; then
-        cat >> "$gs_css" << 'QS_CSS_EOF'
+        if [ "$wt" = "WhiteSur-Dark" ]; then
+            DIV_COLOR="rgba(255, 255, 255, 0.14)"
+        else
+            DIV_COLOR="rgba(0, 0, 0, 0.12)"
+        fi
+        cat >> "$gs_css" << QS_CSS_EOF
 
 /* zeravos-qs-fix */
 .quick-settings {
-  min-width: 28em;
+  min-width: 28.5em;
+}
+.quick-settings-grid {
+  spacing-rows: 10px;
+  spacing-columns: 10px;
 }
 .quick-toggle, .quick-toggle-has-menu {
-  min-width: 12.2em;
-  max-width: 12.2em;
+  border-radius: 14px;
+  min-width: 12.6em;
+  max-width: 12.6em;
+  min-height: 3.3em;
+}
+.quick-toggle-has-menu {
+  overflow: hidden;
 }
 .quick-toggle-has-menu .quick-toggle {
   min-width: 0;
   max-width: 999px;
+  border-radius: 14px 0 0 14px;
+}
+.quick-toggle-has-menu .quick-toggle:last-child {
+  border-radius: 14px;
+}
+.quick-toggle-has-menu .quick-toggle-menu-button {
+  min-width: 2.3em;
+  padding: 0 0.65em;
+  border-radius: 0 14px 14px 0;
+  border-left: 1px solid $DIV_COLOR;
 }
 QS_CSS_EOF
     fi

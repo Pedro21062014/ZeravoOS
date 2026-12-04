@@ -170,6 +170,31 @@ export default class ZeravoDesktopExtension extends Extension {
             }),
         ]);
 
+        // Never allow previews, Aero Peek clones, or Snap Layouts to appear over Overview / App Menu
+        this._signals.push([
+            Main.overview,
+            Main.overview.connect('showing', () => {
+                if (this._hoverTimer) {
+                    GLib.source_remove(this._hoverTimer);
+                    this._hoverTimer = 0;
+                }
+                if (this._hideTimer) {
+                    GLib.source_remove(this._hideTimer);
+                    this._hideTimer = 0;
+                }
+                this._hoveredItem = null;
+                this._hidePreviewImmediate();
+                this._hideSnapLayouts();
+            }),
+        ]);
+        this._signals.push([
+            Main.overview,
+            Main.overview.connect('shown', () => {
+                this._hidePreviewImmediate();
+                this._hideSnapLayouts();
+            }),
+        ]);
+
         // Poll pointer over Maximize button for Windows 11-style Snap Layouts popup
         this._snapPollTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 120, () => {
             this._pollMaximizeHover();
@@ -387,6 +412,15 @@ export default class ZeravoDesktopExtension extends Extension {
     }
 
     _onPointerMove(px, py) {
+        if (Main.overview.visible || Main.overview._shown) {
+            if (this._hoverTimer) {
+                GLib.source_remove(this._hoverTimer);
+                this._hoverTimer = 0;
+            }
+            this._hoveredItem = null;
+            this._hidePreviewImmediate();
+            return;
+        }
         // Keep popup alive while pointer is inside it
         if (this._previewBox && this._previewBox.visible && this._isPointInActor(px, py, this._previewBox)) {
             if (this._hideTimer) {
