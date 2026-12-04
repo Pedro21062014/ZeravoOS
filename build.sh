@@ -384,6 +384,67 @@ assert old in s, "panel_mode anchor not found in dockItems.js"
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 D2D_BG_PATCH_EOF
 
+# Stabilize Dock hover tooltip label position (integer rounding + 2px deadband to stop trembling)
+python3 - "$EXT_DIR/$D2D_UUID/animator.js" << 'D2D_ANIM_PATCH_EOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+old = """          let lsz = icon._label.get_transformed_size();
+          if (!isNaN(lsz[0]) && !isNaN(lsz[1])) {
+            icon._label.x = tPos[0] + sw / 2 - lsz[0] / 2;
+            icon._label.y = tPos[1] + sh / 2 - lsz[1] / 2;
+            if (vertical) {
+              if (dock._position == DockPosition.LEFT) {
+                icon._label.x += sh / 1.5 + icon._label.width / 2;
+              } else {
+                icon._label.x -= sh / 1.5 + icon._label.width / 2;
+              }
+              icon._label.y += 2 * (m.geometry_scale || 1);
+            } else {
+              if (magnify == 0 || dock._iconSize <= 4) {
+                sh *= 1.5;
+              }
+              if (dock._position == DockPosition.BOTTOM) {
+                icon._label.y -= sh / 1.25;
+              } else {
+                icon._label.y += sh / 1.25;
+              }
+              icon._label.x += 2 * (m.geometry_scale || 1);
+            }
+          }"""
+new = """          let lsz = icon._label.get_transformed_size();
+          if (!isNaN(lsz[0]) && !isNaN(lsz[1])) {
+            let lx = tPos[0] + sw / 2 - lsz[0] / 2;
+            let ly = tPos[1] + sh / 2 - lsz[1] / 2;
+            if (vertical) {
+              if (dock._position == DockPosition.LEFT) {
+                lx += sh / 1.5 + icon._label.width / 2;
+              } else {
+                lx -= sh / 1.5 + icon._label.width / 2;
+              }
+              ly += 2 * (m.geometry_scale || 1);
+            } else {
+              if (magnify == 0 || dock._iconSize <= 4) {
+                sh *= 1.5;
+              }
+              if (dock._position == DockPosition.BOTTOM) {
+                ly -= sh / 1.25;
+              } else {
+                ly += sh / 1.25;
+              }
+              lx += 2 * (m.geometry_scale || 1);
+            }
+            lx = Math.round(lx);
+            ly = Math.round(ly);
+            if (icon._label.opacity === 0 || Math.abs(icon._label.x - lx) > 2 || Math.abs(icon._label.y - ly) > 2) {
+              icon._label.x = lx;
+              icon._label.y = ly;
+            }
+          }"""
+assert old in s, "label anchor not found in animator.js"
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+D2D_ANIM_PATCH_EOF
+
 # Install extension GSettings schemas globally so Appearance app & dconf can configure them
 cp "$EXT_DIR/$D2D_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 cp "$EXT_DIR/$LAMP_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true

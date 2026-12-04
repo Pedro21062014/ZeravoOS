@@ -149,7 +149,7 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
 
         self.status_banner = Adw.ActionRow(
             title="Verificando atualizações...",
-            subtitle="Buscando novos pacotes APT e Flatpak disponíveis"
+            subtitle="Buscando atualizações de aplicativos, pacotes e segurança (APT e Flatpak)"
         )
         self.spinner = Gtk.Spinner()
         self.status_banner.add_prefix(self.spinner)
@@ -498,7 +498,7 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
         def worker():
             ok = True
             if self.updates:
-                cmd = run_privileged(["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "upgrade", "-y"])
+                cmd = run_privileged(["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "dist-upgrade", "-y"])
                 proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                 for line in proc.stdout:
                     self._append_log(line)

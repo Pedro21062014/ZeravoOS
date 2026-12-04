@@ -114,12 +114,12 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         root.append(hero_group)
 
         # Status & Action Card
-        status_group = Adw.PreferencesGroup(title="Status da Atualização do Sistema")
+        status_group = Adw.PreferencesGroup(title="Status do ZeravoOS")
         self.status_row = Adw.ActionRow(
-            title="Verificando servidor de atualizações...",
-            subtitle="Consultando releases oficiais do ZeravoOS no GitHub"
+            title="Verificando servidor do ZeravoOS...",
+            subtitle="Consultando novas versões oficiais do ZeravoOS no GitHub"
         )
-        self.btn_install = Gtk.Button(label="Baixar e Atualizar Sistema")
+        self.btn_install = Gtk.Button(label="Baixar e Atualizar ZeravoOS")
         self.btn_install.add_css_class("suggested-action")
         self.btn_install.add_css_class("pill")
         self.btn_install.set_valign(Gtk.Align.CENTER)
@@ -147,7 +147,7 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         self.notes_group.set_visible(False)
         root.append(self.notes_group)
 
-        self.expander = Gtk.Expander(label="Registro da atualização do sistema")
+        self.expander = Gtk.Expander(label="Registro da atualização do ZeravoOS")
         self.log_buf = Gtk.TextBuffer()
         tv = Gtk.TextView(buffer=self.log_buf, editable=False, monospace=True)
         tv.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
@@ -171,15 +171,15 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         self.btn_check.set_sensitive(False)
         self.btn_install.set_sensitive(False)
         self.spinner.start()
-        self.status_row.set_title("Buscando atualizações do ZeravoOS...")
-        self.status_row.set_subtitle("Consultando GitHub Releases e pacotes do sistema")
+        self.status_row.set_title("Buscando novas versões do ZeravoOS...")
+        self.status_row.set_subtitle("Consultando GitHub Releases (pacotes e segurança ficam no Atualizador de Aplicativos)")
 
         def worker():
             tag = None
             title = ""
             notes = ""
             tarball = None
-            sys_pkgs = []
+            err = None
 
             try:
                 req = urllib.request.Request(
@@ -188,28 +188,19 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
                 )
                 with urllib.request.urlopen(req, timeout=12) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
-                    tag = data.get("tag_name")
-                    title = data.get("name") or tag or ""
+                    tag = (data.get("tag_name") or "").strip()
+                    title = (data.get("name") or tag or "").strip()
                     notes = (data.get("body") or "").strip()
                     if tag:
                         tarball = f"https://github.com/{GITHUB_REPO}/archive/refs/tags/{tag}.tar.gz"
             except Exception as e:
-                self._append_log(f"Aviso ao consultar GitHub: {e}\n")
+                err = str(e)
 
-            try:
-                subprocess.run(run_privileged(["apt-get", "update"]), capture_output=True, text=True, check=False)
-                res = subprocess.run(["apt", "list", "--upgradable"], capture_output=True, text=True, check=False)
-                for line in res.stdout.splitlines():
-                    if "/" in line and not line.startswith("Listing"):
-                        sys_pkgs.append(line.split("/")[0])
-            except Exception:
-                pass
-
-            GLib.idle_add(self._on_check_done, tag, title, notes, tarball, sys_pkgs)
+            GLib.idle_add(self._on_check_done, tag, title, notes, tarball, err)
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _on_check_done(self, tag, title, notes, tarball, sys_pkgs):
+    def _on_check_done(self, tag, title, notes, tarball, err):
         self.busy = False
         self.spinner.stop()
         self.btn_check.set_sensitive(True)
@@ -217,29 +208,26 @@ class SystemUpdaterWindow(Adw.ApplicationWindow):
         self.latest_title = title
         self.latest_notes = notes
         self.tarball_url = tarball
-        self.sys_updates = sys_pkgs
-        self.has_release_update = is_newer_release(tag, self.local_ver)
+        self.has_release_update = bool(tag) and is_newer_release(tag, self.local_ver)
 
         if notes:
             header_txt = f"{title}\n\n" if title else ""
             self.notes_label.set_text((header_txt + notes)[:1200])
             self.notes_group.set_visible(True)
 
-        if self.has_release_update:
-            extra = f" + {len(sys_pkgs)} pacotes do sistema" if sys_pkgs else ""
+        if err and not tag:
+            self.status_row.set_title("Não foi possível consultar o servidor do ZeravoOS")
+            self.status_row.set_subtitle("Verifique sua conexão com a internet e tente novamente")
+            self.btn_install.set_label("Indisponível")
+            self.btn_install.set_sensitive(False)
+        elif self.has_release_update:
             self.status_row.set_title(f"Nova versão do ZeravoOS disponível: {tag}")
-            self.status_row.set_subtitle(f"Atualizar de {self.local_ver} para {tag}{extra}")
+            self.status_row.set_subtitle(f"Atualizar de {self.local_ver} para {tag}")
             self.btn_install.set_label(f"Atualizar para {tag}")
             self.btn_install.set_sensitive(True)
-        elif sys_pkgs:
-            self.status_row.set_title(f"Atualizações de sistema disponíveis ({len(sys_pkgs)} pacotes)")
-            self.status_row.set_subtitle(f"ZeravoOS {self.local_ver} · Melhorias de segurança e kernel")
-            self.btn_install.set_label("Baixar e Atualizar Sistema")
-            self.btn_install.set_sensitive(True)
         else:
-            tag_txt = f"Você já está na versão mais recente ({tag})" if tag else "Sistema atualizado"
             self.status_row.set_title("O ZeravoOS está atualizado")
-            self.status_row.set_subtitle(tag_txt)
+            self.status_row.set_subtitle(f"Você já está na versão mais recente ({self.local_ver})")
             self.btn_install.set_label("Atualizado")
             self.btn_install.set_sensitive(False)
 
@@ -381,19 +369,7 @@ echo "ZeravoOS atualizado para $TAG com sucesso!"
         GLib.timeout_add(140, pulse)
 
         def worker():
-            ok = True
-            if self.has_release_update:
-                ok = self._apply_github_release()
-
-            if ok and self.sys_updates:
-                self._append_log("\n==> Atualizando pacotes base do sistema (APT)...\n")
-                cmd = run_privileged(["env", "DEBIAN_FRONTEND=noninteractive", "apt-get", "dist-upgrade", "-y"])
-                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-                for line in proc.stdout:
-                    self._append_log(line)
-                if proc.wait() != 0:
-                    ok = False
-
+            ok = self._apply_github_release() if self.has_release_update else True
             GLib.idle_add(self._on_install_done, ok)
 
         threading.Thread(target=worker, daemon=True).start()
