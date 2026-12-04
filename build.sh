@@ -537,6 +537,7 @@ cp "$REPO_DIR/assets/icons/zeravos-hello.svg" "$CHROOT/usr/share/icons/hicolor/s
 cp "$REPO_DIR/assets/icons/zeravos-clipboard.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-clipboard.png"
 cp "$REPO_DIR/assets/icons/zeravos-app-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-app-updater.png"
 cp "$REPO_DIR/assets/icons/zeravos-system-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-system-updater.png"
+cp "$REPO_DIR/assets/icons/zeravos-software-properties.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-software-properties.png"
 rm -f "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-file-explorer.png" \
       "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-appearance.png" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-clipboard.svg" \
@@ -544,6 +545,10 @@ rm -f "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-file-explorer.png" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-system-updater.svg"
 sed -e 's/^Icon=.*/Icon=zeravos-file-explorer/' \
     "$CHROOT/usr/share/applications/org.gnome.Nautilus.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Nautilus.desktop"
+if [ -f "$CHROOT/usr/share/applications/software-properties-gtk.desktop" ]; then
+    sed -e 's/^Icon=.*/Icon=zeravos-software-properties/' \
+        "$CHROOT/usr/share/applications/software-properties-gtk.desktop" > "$CHROOT/usr/local/share/applications/software-properties-gtk.desktop"
+fi
 rm -f "$CHROOT/usr/local/share/applications/org.gnome.Software.desktop" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-software.svg"
 chroot "$CHROOT" gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
