@@ -302,6 +302,33 @@ s = s.replace(old2, new2, 1)
 open(p, "w", encoding="utf-8").write(s)
 D2D_PATCH_EOF
 
+# Fix DockBackground y/x coordinates in panel_mode (DockBackground is a child of dock, so relative 0 touches the top bar flush)
+python3 - "$EXT_DIR/$D2D_UUID/dockItems.js" << 'D2D_BG_PATCH_EOF'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+old = """        if (panel_mode) {
+          if (vertical) {
+            this.y = dock.y;
+            this.height = dock.height;
+          } else {
+            this.x = dock.x;
+            this.width = dock.width;
+          }
+        }"""
+new = """        if (panel_mode) {
+          if (vertical) {
+            this.y = 0;
+            this.height = dock.height;
+          } else {
+            this.x = 0;
+            this.width = dock.width;
+          }
+        }"""
+assert old in s, "panel_mode anchor not found in dockItems.js"
+open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
+D2D_BG_PATCH_EOF
+
 # Install extension GSettings schemas globally so Appearance app & dconf can configure them
 cp "$EXT_DIR/$D2D_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 cp "$EXT_DIR/$LAMP_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
@@ -409,6 +436,29 @@ for xsf in "$CHROOT/usr/share/xsessions/ubuntu.desktop" "$CHROOT/usr/share/xsess
     fi
 done
 chroot "$CHROOT" update-desktop-database /usr/share/applications || true
+
+# Fix GNOME 46 Quick Settings overlapping arrows in WhiteSur Shell themes
+# (St ignores min-width: auto / max-width: auto, causing .quick-toggle-has-menu arrows to overflow)
+for wt in WhiteSur-Dark WhiteSur-Light; do
+    gs_css="$CHROOT/usr/share/themes/$wt/gnome-shell/gnome-shell.css"
+    if [ -f "$gs_css" ] && ! grep -q "zeravos-qs-fix" "$gs_css"; then
+        cat >> "$gs_css" << 'QS_CSS_EOF'
+
+/* zeravos-qs-fix */
+.quick-settings {
+  min-width: 28em;
+}
+.quick-toggle, .quick-toggle-has-menu {
+  min-width: 12.2em;
+  max-width: 12.2em;
+}
+.quick-toggle-has-menu .quick-toggle {
+  min-width: 0;
+  max-width: 999px;
+}
+QS_CSS_EOF
+    fi
+done
 
 # Ensure GtkLinkButton pills in GNOME Settings (Desinstalar & Abrir Appearance) look like native theme buttons
 for wt in WhiteSur-Dark WhiteSur-Light; do
