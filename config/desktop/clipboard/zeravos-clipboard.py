@@ -180,7 +180,7 @@ def run_popup():
     class ClipboardWindow(Adw.ApplicationWindow):
         def __init__(self, app):
             super().__init__(application=app, title="Área de Transferência")
-            self.set_icon_name("edit-paste-symbolic")
+            self.set_icon_name("zeravos-clipboard")
             self.set_default_size(430, 540)
             self.set_resizable(True)
 
