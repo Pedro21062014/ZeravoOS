@@ -545,13 +545,49 @@ rm -f "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-file-explorer.png" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-system-updater.svg"
 sed -e 's/^Icon=.*/Icon=zeravos-file-explorer/' \
     "$CHROOT/usr/share/applications/org.gnome.Nautilus.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Nautilus.desktop"
+
+# Hide Software & Updates from App Grid while keeping its new icon for system/updates dialogs
 if [ -f "$CHROOT/usr/share/applications/software-properties-gtk.desktop" ]; then
     sed -e 's/^Icon=.*/Icon=zeravos-software-properties/' \
         "$CHROOT/usr/share/applications/software-properties-gtk.desktop" > "$CHROOT/usr/local/share/applications/software-properties-gtk.desktop"
+    grep -q "^NoDisplay=" "$CHROOT/usr/local/share/applications/software-properties-gtk.desktop" \
+        && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$CHROOT/usr/local/share/applications/software-properties-gtk.desktop" \
+        || echo "NoDisplay=true" >> "$CHROOT/usr/local/share/applications/software-properties-gtk.desktop"
 fi
-rm -f "$CHROOT/usr/local/share/applications/org.gnome.Software.desktop" \
-      "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-software.svg"
-chroot "$CHROOT" gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+
+# Keep stock GNOME Software (shopping bag) icon instead of WhiteSur's Apple App Store icon
+# and replace Files / Software & Updates directly inside WhiteSur icon themes so EVERY app
+# (including GNOME Software -> Installed) shows the exact updated icons
+STOCK_GS_SVG="$CHROOT/usr/share/icons/hicolor/scalable/apps/org.gnome.Software.svg"
+if [ -f "$STOCK_GS_SVG" ] && [ -f "$CHROOT/usr/share/applications/org.gnome.Software.desktop" ]; then
+    cp "$STOCK_GS_SVG" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-software.svg"
+    sed -e 's/^Icon=.*/Icon=zeravos-software/' \
+        "$CHROOT/usr/share/applications/org.gnome.Software.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Software.desktop"
+fi
+
+for ws_dir in "$CHROOT/usr/share/icons/WhiteSur" "$CHROOT/usr/share/icons/WhiteSur-dark" "$CHROOT/usr/share/icons/WhiteSur-light"; do
+    if [ -d "$ws_dir/apps/scalable" ]; then
+        for f_name in org.gnome.Nautilus.svg system-file-manager.svg file-manager.svg user-file-manager.svg; do
+            rm -f "$ws_dir/apps/scalable/$f_name"
+            cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$ws_dir/apps/scalable/$f_name"
+        done
+        if [ -f "$STOCK_GS_SVG" ]; then
+            for s_name in org.gnome.Software.svg com.gnome.Software.svg; do
+                rm -f "$ws_dir/apps/scalable/$s_name"
+                cp "$STOCK_GS_SVG" "$ws_dir/apps/scalable/$s_name"
+            done
+        fi
+        for sp_name in software-properties.svg cs-software-properties.svg; do
+            rm -f "$ws_dir/apps/scalable/$sp_name"
+        done
+        cp "$REPO_DIR/assets/icons/zeravos-software-properties.png" "$ws_dir/apps/scalable/software-properties.png"
+        cp "$REPO_DIR/assets/icons/zeravos-software-properties.png" "$ws_dir/apps/scalable/cs-software-properties.png"
+    fi
+done
+
+for ic_dir in hicolor WhiteSur WhiteSur-dark WhiteSur-light; do
+    [ -d "$CHROOT/usr/share/icons/$ic_dir" ] && chroot "$CHROOT" gtk-update-icon-cache -f -t "/usr/share/icons/$ic_dir" || true
+done
 chroot "$CHROOT" update-desktop-database /usr/local/share/applications || true
 
 # Rebrand GNOME Settings "Ubuntu Desktop" panel -> "ZeravoOS Desktop"
