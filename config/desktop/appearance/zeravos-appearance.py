@@ -334,35 +334,86 @@ class AppearanceWindow(Adw.ApplicationWindow):
         )
         root.append(dock_group)
 
+        d2d_schema = "org.gnome.shell.extensions.dash2dock-lite"
+        shell_settings = Gio.Settings.new("org.gnome.shell")
+        enabled_exts = set(shell_settings.get_strv("enabled-extensions") or [])
+
+        try:
+            cur_mag = float(gget(d2d_schema, "animation-magnify") or "0.45")
+        except Exception:
+            cur_mag = 0.45
+        cur_anim = gget(d2d_schema, "animate-icons") == "true" and cur_mag > 0.0
+        cur_trash = gget(d2d_schema, "trash-icon") != "false"
+        lamp_uuid = "compiz-alike-magic-lamp-effect@hermes83.github.com"
+
         mag_row = Adw.ActionRow(title="Ampliação do Dock ao passar o mouse")
-        mag_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.0, 0.8, 0.05)
-        mag_scale.set_size_request(210, -1)
-        mag_scale.set_value(0.45)
-        mag_scale.set_draw_value(True)
-        mag_scale.connect("value-changed", lambda s: gset(
-            "org.gnome.shell.extensions.dash2dock-lite", "animation-magnify", round(s.get_value(), 2)
-        ))
-        mag_row.add_suffix(mag_scale)
+        self.mag_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.0, 0.8, 0.05)
+        self.mag_scale.set_size_request(210, -1)
+        self.mag_scale.set_value(cur_mag)
+        self.mag_scale.set_draw_value(True)
+        self._updating_dock_ui = False
+
+        def on_mag_changed(s):
+            if self._updating_dock_ui:
+                return
+            v = round(s.get_value(), 2)
+            gset(d2d_schema, "animation-magnify", v)
+            if v > 0:
+                gset(d2d_schema, "animate-icons", "true")
+                gset(d2d_schema, "animate-icons-unmute", "true")
+
+        self.mag_scale.connect("value-changed", on_mag_changed)
+        mag_row.add_suffix(self.mag_scale)
         dock_group.add(mag_row)
 
-        hover_row = Adw.SwitchRow(title="Animação estilo macOS no Dock (Zoom + Elevação)")
-        hover_row.set_active(True)
-        hover_row.connect("notify::active", lambda r, _p: gset(
-            "org.gnome.shell.extensions.dash2dock-lite", "animate-icons", "true" if r.get_active() else "false"
-        ))
-        dock_group.add(hover_row)
+        self.hover_row = Adw.SwitchRow(title="Animação estilo macOS no Dock (Zoom + Elevação)")
+        self.hover_row.set_active(cur_anim)
 
-        anim_row = Adw.SwitchRow(title="Animações de Janela (Magic Lamp ao minimizar)")
-        anim_row.set_active(True)
-        anim_row.connect("notify::active", lambda r, _p: gset(
-            "org.gnome.desktop.interface", "enable-animations", "true" if r.get_active() else "false"
+        def on_hover_toggled(r, _p):
+            if self._updating_dock_ui:
+                return
+            on = r.get_active()
+            self._updating_dock_ui = True
+            try:
+                if on:
+                    mag_v = round(self.mag_scale.get_value(), 2)
+                    if mag_v <= 0.0:
+                        mag_v = 0.45
+                        self.mag_scale.set_value(mag_v)
+                    gset(d2d_schema, "animate-icons", "true")
+                    gset(d2d_schema, "animate-icons-unmute", "true")
+                    gset(d2d_schema, "open-app-animation", "true")
+                    gset(d2d_schema, "animation-magnify", mag_v)
+                    gset(d2d_schema, "animation-rise", "0.35")
+                    self._toast("Animação macOS do Dock ativada")
+                else:
+                    self.mag_scale.set_value(0.0)
+                    gset(d2d_schema, "animate-icons", "false")
+                    gset(d2d_schema, "animate-icons-unmute", "false")
+                    gset(d2d_schema, "open-app-animation", "false")
+                    gset(d2d_schema, "animation-magnify", "0.0")
+                    gset(d2d_schema, "animation-rise", "0.0")
+                    self._toast("Animação macOS do Dock desativada")
+            finally:
+                self._updating_dock_ui = False
+
+        self.hover_row.connect("notify::active", on_hover_toggled)
+        dock_group.add(self.hover_row)
+
+        anim_row = Adw.SwitchRow(
+            title="Animação Magic Lamp ao minimizar",
+            subtitle="Efeito gênio estilo macOS ao minimizar e restaurar janelas"
+        )
+        anim_row.set_active(lamp_uuid in enabled_exts)
+        anim_row.connect("notify::active", lambda r, _p: self._toggle_extension(
+            lamp_uuid, r.get_active(), "Magic Lamp"
         ))
         dock_group.add(anim_row)
 
         trash_row = Adw.SwitchRow(title="Mostrar Lixeira no Dock")
-        trash_row.set_active(True)
+        trash_row.set_active(cur_trash)
         trash_row.connect("notify::active", lambda r, _p: gset(
-            "org.gnome.shell.extensions.dash2dock-lite", "trash-icon", "true" if r.get_active() else "false"
+            d2d_schema, "trash-icon", "true" if r.get_active() else "false"
         ))
         dock_group.add(trash_row)
 
@@ -371,9 +422,6 @@ class AppearanceWindow(Adw.ApplicationWindow):
             description="Efeitos visuais extras para área de trabalho e janelas"
         )
         root.append(effects_group)
-
-        shell_settings = Gio.Settings.new("org.gnome.shell")
-        enabled_exts = set(shell_settings.get_strv("enabled-extensions") or [])
 
         cube_uuid = "desktop-cube@schneegans.github.com"
         cube_row = Adw.SwitchRow(

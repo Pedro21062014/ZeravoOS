@@ -387,7 +387,13 @@ export default class ZeravoDesktopExtension extends Extension {
             if (!rect)
                 rect = this._getFallbackDockRect(winMon);
 
-            win.set_icon_geometry(rect);
+            if (!this._lastIconGeom)
+                this._lastIconGeom = new WeakMap();
+            const prev = this._lastIconGeom.get(win);
+            if (!prev || prev.x !== rect.x || prev.y !== rect.y || prev.width !== rect.width || prev.height !== rect.height) {
+                this._lastIconGeom.set(win, {x: rect.x, y: rect.y, width: rect.width, height: rect.height});
+                win.set_icon_geometry(rect);
+            }
         } catch (_e) {
         }
     }
@@ -648,12 +654,19 @@ export default class ZeravoDesktopExtension extends Extension {
     }
 
     _startPeek(win) {
+        if (Main.overview.visible || Main.overview._shown) {
+            this._stopPeek();
+            return;
+        }
+        if (this._peekWin === win && this._peekClone)
+            return;
         this._stopPeek();
         try {
             const targetActor = win.get_compositor_private();
             if (!targetActor)
                 return;
 
+            this._peekWin = win;
             this._dimmedActors = [];
             for (const actor of global.get_window_actors()) {
                 if (!actor || actor === targetActor)
@@ -683,6 +696,7 @@ export default class ZeravoDesktopExtension extends Extension {
     }
 
     _stopPeek() {
+        this._peekWin = null;
         if (this._peekClone) {
             try {
                 Main.uiGroup.remove_child(this._peekClone);
