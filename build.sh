@@ -197,6 +197,13 @@ polkit.addRule(function(action, subject) {
 });
 POLKIT_NM_EOF
 
+# Fast, clean reboot/shutdown (avoid 90s systemd stop-job hangs in Live mode)
+mkdir -p /etc/systemd/system.conf.d
+cat > /etc/systemd/system.conf.d/90-zeravos-fast-shutdown.conf << 'SD_FAST_EOF'
+[Manager]
+DefaultTimeoutStopSec=5s
+SD_FAST_EOF
+
 # Enable services
 systemctl enable NetworkManager
 systemctl enable bluetooth power-profiles-daemon 2>/dev/null || true

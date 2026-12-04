@@ -107,6 +107,9 @@ def write_clipboard_item(item):
 
 
 def run_daemon():
+    import signal
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGINT, lambda *_: sys.exit(0))
     ensure_dirs()
     last_hash = None
     existing = load_history()
