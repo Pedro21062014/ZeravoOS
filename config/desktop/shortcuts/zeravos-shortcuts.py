@@ -59,7 +59,7 @@ def apply_profile(profile):
 
         set_custom_bindings([
             ("zeravos-clipboard", "ZeravoOS Clipboard History", "/usr/local/bin/zeravos-clipboard --popup", "<Super>v"),
-            ("zeravos-taskmgr", "ZeravoOS Monitor do Sistema", "gnome-terminal -- htop", "<Control><Shift>Escape"),
+            ("zeravos-taskmgr", "ZeravoOS Monitor do Sistema", "gnome-system-monitor", "<Control><Shift>Escape"),
             ("zeravos-terminal", "ZeravoOS Terminal", "gnome-terminal", "<Control><Alt>t"),
         ])
 

@@ -167,6 +167,18 @@ apt-get install -y --no-install-recommends \
     calamares \
     calamares-settings-ubuntu-common \
     gparted \
+    gnome-snapshot \
+    gnome-disk-utility \
+    gnome-calculator \
+    gnome-text-editor \
+    eog \
+    evince \
+    gnome-system-monitor \
+    gnome-clocks \
+    gnome-calendar \
+    gnome-weather \
+    gnome-characters \
+    file-roller \
     vlc \
     timeshift \
     gnome-software \
