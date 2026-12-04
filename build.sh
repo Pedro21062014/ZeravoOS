@@ -462,61 +462,90 @@ for xsf in "$CHROOT/usr/share/xsessions/ubuntu.desktop" "$CHROOT/usr/share/xsess
 done
 chroot "$CHROOT" update-desktop-database /usr/share/applications || true
 
-# Fix GNOME 46 Quick Settings side-arrow buttons (Zorin OS-style rounded-rect split button with clean gap, keeping existing chevron & sliders)
+# Fix GNOME 46 Quick Settings split buttons (real GNOME 46 classes: .quick-menu-toggle & .quick-toggle-arrow)
+# Zorin OS-style rounded-rect split button with flat inner edge & 2px gap, keeping existing chevron & sliders
 for wt in WhiteSur-Dark WhiteSur-Light; do
     gs_css="$CHROOT/usr/share/themes/$wt/gnome-shell/gnome-shell.css"
     if [ -f "$gs_css" ]; then
         sed -i '/\/\* zeravos-qs-fix \*\//,$d' "$gs_css"
-        cat >> "$gs_css" << 'QS_CSS_EOF'
+        if [ "$wt" = "WhiteSur-Dark" ]; then
+            ARR_BG="rgba(255, 255, 255, 0.06)"
+            ARR_HOVER="rgba(255, 255, 255, 0.12)"
+            ARR_FG="#ffffff"
+        else
+            ARR_BG="rgba(0, 0, 0, 0.06)"
+            ARR_HOVER="rgba(0, 0, 0, 0.12)"
+            ARR_FG="#1f2937"
+        fi
+        cat >> "$gs_css" << QS_CSS_EOF
 
 /* zeravos-qs-fix */
 .quick-settings {
-  min-width: 28.5em !important;
+  min-width: 28.5em;
 }
 .quick-settings-grid {
-  spacing-rows: 10px !important;
-  spacing-columns: 10px !important;
+  spacing-rows: 10px;
+  spacing-columns: 10px;
 }
-.quick-toggle, .quick-toggle-has-menu {
-  border-radius: 10px !important;
-  min-width: 12.6em !important;
-  max-width: 12.6em !important;
-  min-height: 3.35em !important;
+.quick-toggle, .quick-menu-toggle, .quick-toggle-has-menu {
+  border-radius: 10px;
+  min-width: 12.6em;
+  max-width: 12.6em;
+  min-height: 3.35em;
+  border: none;
 }
-.quick-toggle-has-menu .quick-toggle,
-.quick-toggle-has-menu .quick-toggle:ltr,
-.quick-toggle-has-menu .quick-toggle:rtl {
-  min-width: 0 !important;
-  max-width: 999px !important;
+.quick-menu-toggle .quick-toggle,
+.quick-toggle-has-menu .quick-toggle {
+  min-width: 0;
+  max-width: 999px;
 }
+.quick-menu-toggle .quick-toggle:ltr,
 .quick-toggle-has-menu .quick-toggle:ltr {
-  border-radius: 10px 0 0 10px !important;
+  border-radius: 10px 0 0 10px;
 }
+.quick-menu-toggle .quick-toggle:rtl,
 .quick-toggle-has-menu .quick-toggle:rtl {
-  border-radius: 0 10px 10px 0 !important;
+  border-radius: 0 10px 10px 0;
 }
+.quick-menu-toggle .quick-toggle:ltr:last-child,
+.quick-menu-toggle .quick-toggle:rtl:last-child,
 .quick-toggle-has-menu .quick-toggle:ltr:last-child,
 .quick-toggle-has-menu .quick-toggle:rtl:last-child {
-  border-radius: 10px !important;
+  border-radius: 10px;
 }
-.quick-toggle-has-menu .quick-toggle-separator {
-  width: 2px !important;
-  background-color: transparent !important;
+.quick-menu-toggle .quick-toggle-arrow,
+.quick-toggle-has-menu .quick-toggle-menu-button {
+  min-width: 2.35em;
+  padding: 0 0.72em;
+  border: none;
+  background-color: $ARR_BG !important;
+  color: $ARR_FG;
 }
-.quick-toggle-has-menu .quick-toggle-menu-button,
+.quick-menu-toggle .quick-toggle-arrow:hover,
+.quick-toggle-has-menu .quick-toggle-menu-button:hover {
+  background-color: $ARR_HOVER !important;
+}
+.quick-menu-toggle .quick-toggle-arrow:checked,
+.quick-toggle-has-menu .quick-toggle-menu-button:checked {
+  background-color: #0860F2 !important;
+  color: #ffffff;
+}
+.quick-menu-toggle .quick-toggle-arrow:checked:hover,
+.quick-toggle-has-menu .quick-toggle-menu-button:checked:hover {
+  background-color: #1567f1 !important;
+  color: #ffffff;
+}
+.quick-menu-toggle .quick-toggle-arrow:ltr,
 .quick-toggle-has-menu .quick-toggle-menu-button:ltr {
-  min-width: 2.35em !important;
-  padding: 0 0.65em !important;
-  border-radius: 0 10px 10px 0 !important;
-  border: none !important;
-  border-left-width: 0 !important;
+  border-radius: 0 10px 10px 0;
+  border-left-width: 0;
+  margin-left: 2px;
 }
+.quick-menu-toggle .quick-toggle-arrow:rtl,
 .quick-toggle-has-menu .quick-toggle-menu-button:rtl {
-  min-width: 2.35em !important;
-  padding: 0 0.65em !important;
-  border-radius: 10px 0 0 10px !important;
-  border: none !important;
-  border-right-width: 0 !important;
+  border-radius: 10px 0 0 10px;
+  border-right-width: 0;
+  margin-right: 2px;
 }
 QS_CSS_EOF
     fi
