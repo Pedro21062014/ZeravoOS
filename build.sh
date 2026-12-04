@@ -379,11 +379,12 @@ cp "$REPO_DIR/config/desktop/updater/zeravos-system-updater.desktop" "$CHROOT/us
 mkdir -p "$CHROOT/usr/share/icons/hicolor/256x256/apps" "$CHROOT/usr/share/icons/hicolor/scalable/apps" "$CHROOT/usr/local/share/applications"
 cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-file-explorer.svg"
 cp "$REPO_DIR/assets/icons/zeravos-appearance.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg"
-cp "$REPO_DIR/assets/icons/zeravos-clipboard.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-clipboard.svg"
+cp "$REPO_DIR/assets/icons/zeravos-clipboard.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-clipboard.png"
 cp "$REPO_DIR/assets/icons/zeravos-app-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-app-updater.png"
 cp "$REPO_DIR/assets/icons/zeravos-system-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-system-updater.png"
 rm -f "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-file-explorer.png" \
       "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-appearance.png" \
+      "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-clipboard.svg" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-app-updater.svg" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-system-updater.svg"
 sed -e 's/^Icon=.*/Icon=zeravos-file-explorer/' \
