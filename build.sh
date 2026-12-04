@@ -138,6 +138,10 @@ apt-get install -y --no-install-recommends \
     bluez \
     power-profiles-daemon \
     brightnessctl \
+    gnome-keyring \
+    libpam-gnome-keyring \
+    network-manager-gnome \
+    policykit-desktop-privileges \
     gvfs \
     gvfs-backends \
     gtk2-engines-murrine \
@@ -179,6 +183,19 @@ curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg https://brave-
 echo "deb [signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" > /etc/apt/sources.list.d/brave-browser-release.list
 apt-get update
 apt-get install -y --no-install-recommends brave-browser
+
+# Ensure NetworkManager manages all devices and desktop users can connect to Wi-Fi with password prompt
+mkdir -p /etc/NetworkManager/conf.d /etc/polkit-1/rules.d
+: > /etc/NetworkManager/conf.d/10-globally-managed-devices.conf
+cat > /etc/polkit-1/rules.d/50-zeravos-network.rules << 'POLKIT_NM_EOF'
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0 &&
+        subject.local && subject.active &&
+        (subject.isInGroup("sudo") || subject.isInGroup("netdev") || subject.isInGroup("plugdev"))) {
+        return polkit.Result.YES;
+    }
+});
+POLKIT_NM_EOF
 
 # Enable services
 systemctl enable NetworkManager
