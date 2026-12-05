@@ -515,7 +515,7 @@ class AppearanceWindow(Adw.ApplicationWindow):
 
     def apply_theme(self, mode):
         theme = "WhiteSur-Dark" if mode == "dark" else "WhiteSur-Light"
-        icons = "WhiteSur-dark" if mode == "dark" else "WhiteSur-light"
+        icons = "Papirus-Dark" if mode == "dark" else "Papirus-Light"
         scheme = "prefer-dark" if mode == "dark" else "default"
         gset("org.gnome.desktop.interface", "color-scheme", scheme)
         gset("org.gnome.desktop.interface", "gtk-theme", theme)

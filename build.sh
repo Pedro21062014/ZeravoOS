@@ -123,7 +123,6 @@ apt-get install -y --no-install-recommends \
     gnome-control-center \
     gnome-tweaks \
     gnome-shell-extensions \
-    gnome-shell-extension-ubuntu-dock \
     gnome-shell-extension-ubuntu-tiling-assistant \
     gnome-shell-extension-appindicator \
     xdg-desktop-portal-gnome \
@@ -157,10 +156,11 @@ apt-get install -y --no-install-recommends \
     plymouth \
     plymouth-themes \
     yaru-theme-icon \
-    adwaita-icon-theme
+    adwaita-icon-theme \
+    papirus-icon-theme
 
-# Remove XFCE/LightDM/Plank if upgrading an existing chroot
-apt-get purge -y lightdm lightdm-gtk-greeter plank xfce4 xfce4-panel xfdesktop4 xfwm4 2>/dev/null || true
+# Remove XFCE/LightDM/Plank/ubuntu-dock if upgrading an existing chroot (dash2dock-lite handles all layouts)
+apt-get purge -y lightdm lightdm-gtk-greeter plank xfce4 xfce4-panel xfdesktop4 xfwm4 gnome-shell-extension-ubuntu-dock 2>/dev/null || true
 
 # Apps + Calamares Installer
 apt-get install -y --no-install-recommends \
@@ -550,8 +550,10 @@ cp "$REPO_DIR/assets/icons/zeravos-clipboard.png" "$CHROOT/usr/share/icons/hicol
 cp "$REPO_DIR/assets/icons/zeravos-app-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-app-updater.png"
 cp "$REPO_DIR/assets/icons/zeravos-system-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-system-updater.png"
 cp "$REPO_DIR/assets/icons/zeravos-software-properties.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-software-properties.png"
+cp "$REPO_DIR/assets/icons/zeravos-software.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-software.png"
 rm -f "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-file-explorer.png" \
       "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-appearance.png" \
+      "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-software.svg" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-clipboard.svg" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-app-updater.svg" \
       "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-system-updater.svg"
@@ -567,15 +569,32 @@ if [ -f "$CHROOT/usr/share/applications/software-properties-gtk.desktop" ]; then
         || echo "NoDisplay=true" >> "$CHROOT/usr/local/share/applications/software-properties-gtk.desktop"
 fi
 
-# Keep stock GNOME Software (shopping bag) icon instead of WhiteSur's Apple App Store icon
-# and replace Files / Software & Updates directly inside WhiteSur icon themes so EVERY app
-# (including GNOME Software -> Installed) shows the exact updated icons
-STOCK_GS_SVG="$CHROOT/usr/share/icons/hicolor/scalable/apps/org.gnome.Software.svg"
-if [ -f "$STOCK_GS_SVG" ] && [ -f "$CHROOT/usr/share/applications/org.gnome.Software.desktop" ]; then
-    cp "$STOCK_GS_SVG" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-software.svg"
+# Use Zorin OS Software logo for Programas (GNOME Software) everywhere
+if [ -f "$CHROOT/usr/share/applications/org.gnome.Software.desktop" ]; then
     sed -e 's/^Icon=.*/Icon=zeravos-software/' \
         "$CHROOT/usr/share/applications/org.gnome.Software.desktop" > "$CHROOT/usr/local/share/applications/org.gnome.Software.desktop"
 fi
+
+# Override Files, Software (Zorin logo), and Software & Updates directly inside Papirus & WhiteSur
+# icon themes so EVERY surface (Dock, App Grid, GNOME Software -> Installed) uses our exact icons
+for pap_dir in "$CHROOT/usr/share/icons/Papirus" "$CHROOT/usr/share/icons/Papirus-Dark" "$CHROOT/usr/share/icons/Papirus-Light"; do
+    for sz in 16x16 22x22 24x24 32x32 48x48 64x64; do
+        if [ -d "$pap_dir/$sz/apps" ]; then
+            for f_name in org.gnome.Nautilus system-file-manager file-manager user-file-manager; do
+                rm -f "$pap_dir/$sz/apps/$f_name.svg" "$pap_dir/$sz/apps/$f_name.png"
+                cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$pap_dir/$sz/apps/$f_name.svg"
+            done
+            for s_name in org.gnome.Software com.gnome.Software gnome-software software-store system-software-install; do
+                rm -f "$pap_dir/$sz/apps/$s_name.svg" "$pap_dir/$sz/apps/$s_name.png"
+                cp "$REPO_DIR/assets/icons/zeravos-software.png" "$pap_dir/$sz/apps/$s_name.png"
+            done
+            for sp_name in software-properties cs-software-properties software-properties-gtk; do
+                rm -f "$pap_dir/$sz/apps/$sp_name.svg" "$pap_dir/$sz/apps/$sp_name.png"
+                cp "$REPO_DIR/assets/icons/zeravos-software-properties.png" "$pap_dir/$sz/apps/$sp_name.png"
+            done
+        fi
+    done
+done
 
 for ws_dir in "$CHROOT/usr/share/icons/WhiteSur" "$CHROOT/usr/share/icons/WhiteSur-dark" "$CHROOT/usr/share/icons/WhiteSur-light"; do
     if [ -d "$ws_dir/apps/scalable" ]; then
@@ -583,12 +602,10 @@ for ws_dir in "$CHROOT/usr/share/icons/WhiteSur" "$CHROOT/usr/share/icons/WhiteS
             rm -f "$ws_dir/apps/scalable/$f_name"
             cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$ws_dir/apps/scalable/$f_name"
         done
-        if [ -f "$STOCK_GS_SVG" ]; then
-            for s_name in org.gnome.Software.svg com.gnome.Software.svg; do
-                rm -f "$ws_dir/apps/scalable/$s_name"
-                cp "$STOCK_GS_SVG" "$ws_dir/apps/scalable/$s_name"
-            done
-        fi
+        for s_name in org.gnome.Software com.gnome.Software gnome-software; do
+            rm -f "$ws_dir/apps/scalable/$s_name.svg" "$ws_dir/apps/scalable/$s_name.png"
+            cp "$REPO_DIR/assets/icons/zeravos-software.png" "$ws_dir/apps/scalable/$s_name.png"
+        done
         for sp_name in software-properties.svg cs-software-properties.svg; do
             rm -f "$ws_dir/apps/scalable/$sp_name"
         done
@@ -597,16 +614,19 @@ for ws_dir in "$CHROOT/usr/share/icons/WhiteSur" "$CHROOT/usr/share/icons/WhiteS
     fi
 done
 
-for ic_dir in hicolor WhiteSur WhiteSur-dark WhiteSur-light; do
+for ic_dir in hicolor Papirus Papirus-Dark Papirus-Light WhiteSur WhiteSur-dark WhiteSur-light; do
     [ -d "$CHROOT/usr/share/icons/$ic_dir" ] && chroot "$CHROOT" gtk-update-icon-cache -f -t "/usr/share/icons/$ic_dir" || true
 done
 chroot "$CHROOT" update-desktop-database /usr/local/share/applications || true
 
-# Rebrand GNOME Settings "Ubuntu Desktop" panel -> "ZeravoOS Desktop"
+# Hide Ubuntu's legacy ubuntu-dock Settings panel (prevents dual-dock conflict/freeze; all layouts live in Aparência)
 if [ -f "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop" ]; then
-    sed -i 's/^Name=.*/Name=ZeravoOS Desktop/' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
-    sed -i 's/^Comment=.*/Comment=Configurações do ZeravoOS Desktop/' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
-    sed -i '/^X-Ubuntu-Gettext-Domain=/d' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
+    cp "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop" "$CHROOT/usr/local/share/applications/gnome-ubuntu-panel.desktop"
+    for pfile in "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop" "$CHROOT/usr/local/share/applications/gnome-ubuntu-panel.desktop"; do
+        grep -q "^NoDisplay=" "$pfile" \
+            && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$pfile" \
+            || echo "NoDisplay=true" >> "$pfile"
+    done
 fi
 for xsf in "$CHROOT/usr/share/xsessions/ubuntu.desktop" "$CHROOT/usr/share/xsessions/ubuntu-xorg.desktop"; do
     if [ -f "$xsf" ]; then

@@ -53,7 +53,7 @@ resize-effect=false
 [org/gnome/desktop/interface]
 color-scheme='prefer-dark'
 gtk-theme='WhiteSur-Dark'
-icon-theme='WhiteSur-dark'
+icon-theme='Papirus-Dark'
 cursor-theme='Adwaita'
 font-name='Inter 10'
 document-font-name='Inter 10'

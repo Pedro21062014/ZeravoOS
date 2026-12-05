@@ -30,13 +30,11 @@ export default class ZeravoDesktopExtension extends Extension {
         this._hoverTimer = 0;
         this._hideTimer = 0;
         this._geomTimer = 0;
-        this._peekTimer = 0;
         this._hoveredItem = null;
         this._previewBox = null;
         this._previewAppId = null;
-        this._peekClone = null;
-        this._dimmedActors = [];
         this._snapBox = null;
+        this._snapPreview = null;
         this._snapActions = [];
         this._snapHoverWin = null;
         this._snapHoverTicks = 0;
@@ -55,12 +53,12 @@ export default class ZeravoDesktopExtension extends Extension {
             });
         }
 
-        // Prevent dual-dock (ubuntu-dock + dash2dock-lite active simultaneously)
+        // Never allow ubuntu-dock to run alongside or replace dash2dock-lite (prevents dual docks & stacked bars)
         this._extStateId = Main.extensionManager.connect('extension-state-changed', (_mgr, ext) => {
             if (this._switchingDock || !ext || ext.state !== STATE_ACTIVE)
                 return;
             if (ext.uuid === UBD_UUID) {
-                this._disableOtherDock(D2D_UUID);
+                this._disableOtherDock(UBD_UUID);
             } else if (ext.uuid === D2D_UUID) {
                 this._disableOtherDock(UBD_UUID);
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 600, () => {
@@ -70,9 +68,8 @@ export default class ZeravoDesktopExtension extends Extension {
             }
         });
 
-        const d2dExt = Main.extensionManager.lookup(D2D_UUID);
         const ubdExt = Main.extensionManager.lookup(UBD_UUID);
-        if (d2dExt?.state === STATE_ACTIVE && ubdExt?.state === STATE_ACTIVE) {
+        if (ubdExt?.state === STATE_ACTIVE) {
             this._disableOtherDock(UBD_UUID);
         }
 
@@ -588,25 +585,6 @@ export default class ZeravoDesktopExtension extends Extension {
                 this._previewActions.push({actor: thumbBtn, fn: doActivate});
 
                 card.add_child(thumbBtn);
-                card.connect('enter-event', () => {
-                    if (this._peekTimer) {
-                        GLib.source_remove(this._peekTimer);
-                        this._peekTimer = 0;
-                    }
-                    this._peekTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 160, () => {
-                        this._peekTimer = 0;
-                        this._startPeek(win);
-                        return GLib.SOURCE_REMOVE;
-                    });
-                });
-                card.connect('leave-event', () => {
-                    if (this._peekTimer) {
-                        GLib.source_remove(this._peekTimer);
-                        this._peekTimer = 0;
-                    }
-                    this._stopPeek();
-                });
-
                 this._previewBox.add_child(card);
             }
 
@@ -653,74 +631,8 @@ export default class ZeravoDesktopExtension extends Extension {
         }
     }
 
-    _startPeek(win) {
-        if (Main.overview.visible || Main.overview._shown) {
-            this._stopPeek();
-            return;
-        }
-        if (this._peekWin === win && this._peekClone)
-            return;
-        this._stopPeek();
-        try {
-            const targetActor = win.get_compositor_private();
-            if (!targetActor)
-                return;
-
-            this._peekWin = win;
-            this._dimmedActors = [];
-            for (const actor of global.get_window_actors()) {
-                if (!actor || actor === targetActor)
-                    continue;
-                if (actor.visible && actor.opacity > 0) {
-                    this._dimmedActors.push([actor, actor.opacity]);
-                    actor.opacity = 32;
-                }
-            }
-
-            const rect = win.get_frame_rect();
-            this._peekClone = new Clutter.Clone({
-                source: targetActor,
-                x: targetActor.visible ? targetActor.x : rect.x,
-                y: targetActor.visible ? targetActor.y : rect.y,
-                width: targetActor.width || rect.width,
-                height: targetActor.height || rect.height,
-                reactive: false,
-            });
-            Main.uiGroup.add_child(this._peekClone);
-            if (this._previewBox && this._previewBox.visible) {
-                Main.uiGroup.set_child_above_sibling(this._previewBox, this._peekClone);
-            }
-        } catch (_e) {
-            this._stopPeek();
-        }
-    }
-
-    _stopPeek() {
-        this._peekWin = null;
-        if (this._peekClone) {
-            try {
-                Main.uiGroup.remove_child(this._peekClone);
-                this._peekClone.destroy();
-            } catch (_e) {}
-            this._peekClone = null;
-        }
-        if (this._dimmedActors && this._dimmedActors.length) {
-            for (const [actor, prevOpacity] of this._dimmedActors) {
-                try {
-                    actor.opacity = prevOpacity;
-                } catch (_e) {}
-            }
-            this._dimmedActors = [];
-        }
-    }
-
     _hidePreviewImmediate() {
         this._previewActions = [];
-        if (this._peekTimer) {
-            GLib.source_remove(this._peekTimer);
-            this._peekTimer = 0;
-        }
-        this._stopPeek();
         if (this._previewBox) {
             try {
                 Main.layoutManager.removeChrome(this._previewBox);
@@ -891,8 +803,14 @@ export default class ZeravoDesktopExtension extends Extension {
                             height: zh,
                             style: zoneIdle,
                         });
-                        zBtn.connect('enter-event', () => { zBtn.style = zoneHover; });
-                        zBtn.connect('leave-event', () => { zBtn.style = zoneIdle; });
+                        zBtn.connect('enter-event', () => {
+                            zBtn.style = zoneHover;
+                            this._showSnapPreview(win, fx, fy, fw, fh);
+                        });
+                        zBtn.connect('leave-event', () => {
+                            zBtn.style = zoneIdle;
+                            this._hideSnapPreview();
+                        });
                         const doSnap = () => {
                             this._hideSnapLayouts();
                             this._snapWindowToZone(win, fx, fy, fw, fh);
@@ -929,6 +847,46 @@ export default class ZeravoDesktopExtension extends Extension {
         }
     }
 
+    _showSnapPreview(win, fx, fy, fw, fh) {
+        try {
+            const monIdx = win.get_monitor();
+            const wa = Main.layoutManager.getWorkAreaForMonitor(monIdx);
+            if (!wa)
+                return;
+            const pad = 6;
+            const tx = Math.round(wa.x + wa.width * fx) + pad;
+            const ty = Math.round(wa.y + wa.height * fy) + pad;
+            const tw = Math.max(40, Math.round(wa.width * fw) - pad * 2);
+            const th = Math.max(40, Math.round(wa.height * fh) - pad * 2);
+
+            if (!this._snapPreview) {
+                this._snapPreview = new St.Widget({
+                    reactive: false,
+                    style: 'background-color: rgba(186, 224, 255, 0.30); border: 2px solid rgba(255, 255, 255, 0.88); border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);',
+                });
+                Main.uiGroup.add_child(this._snapPreview);
+            }
+            this._snapPreview.set_position(tx, ty);
+            this._snapPreview.set_size(tw, th);
+            this._snapPreview.show();
+            if (this._snapBox && this._snapBox.visible) {
+                Main.uiGroup.set_child_above_sibling(this._snapBox, this._snapPreview);
+            }
+        } catch (_e) {
+            this._hideSnapPreview();
+        }
+    }
+
+    _hideSnapPreview() {
+        if (this._snapPreview) {
+            try {
+                Main.uiGroup.remove_child(this._snapPreview);
+                this._snapPreview.destroy();
+            } catch (_e) {}
+            this._snapPreview = null;
+        }
+    }
+
     _snapWindowToZone(win, fx, fy, fw, fh) {
         try {
             const monIdx = win.get_monitor();
@@ -949,6 +907,7 @@ export default class ZeravoDesktopExtension extends Extension {
     }
 
     _hideSnapLayouts() {
+        this._hideSnapPreview();
         this._snapActions = [];
         this._snapHideTicks = 0;
         if (this._snapBox) {
@@ -995,7 +954,7 @@ export default class ZeravoDesktopExtension extends Extension {
             const isDark = scheme.includes('dark');
 
             const gtkTheme = isDark ? 'WhiteSur-Dark' : 'WhiteSur-Light';
-            const iconTheme = isDark ? 'WhiteSur-dark' : 'WhiteSur-light';
+            const iconTheme = isDark ? 'Papirus-Dark' : 'Papirus-Light';
 
             if (this._ifaceSettings.get_string('gtk-theme') !== gtkTheme)
                 this._ifaceSettings.set_string('gtk-theme', gtkTheme);
