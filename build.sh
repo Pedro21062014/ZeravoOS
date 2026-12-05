@@ -619,14 +619,14 @@ for ic_dir in hicolor Papirus Papirus-Dark Papirus-Light WhiteSur WhiteSur-dark 
 done
 chroot "$CHROOT" update-desktop-database /usr/local/share/applications || true
 
-# Hide Ubuntu's legacy ubuntu-dock Settings panel (prevents dual-dock conflict/freeze; all layouts live in Aparência)
+# Rebrand GNOME Settings "Ubuntu Desktop" panel -> "ZeravoOS Desktop"
+# (ubuntu-dock package is already purged, so this panel cannot cause dual docks)
+rm -f "$CHROOT/usr/local/share/applications/gnome-ubuntu-panel.desktop"
 if [ -f "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop" ]; then
-    cp "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop" "$CHROOT/usr/local/share/applications/gnome-ubuntu-panel.desktop"
-    for pfile in "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop" "$CHROOT/usr/local/share/applications/gnome-ubuntu-panel.desktop"; do
-        grep -q "^NoDisplay=" "$pfile" \
-            && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$pfile" \
-            || echo "NoDisplay=true" >> "$pfile"
-    done
+    sed -i 's/^Name=.*/Name=ZeravoOS Desktop/' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
+    sed -i 's/^Comment=.*/Comment=Configurações do ZeravoOS Desktop/' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
+    sed -i '/^X-Ubuntu-Gettext-Domain=/d' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
+    sed -i '/^Name\[/d' "$CHROOT/usr/share/applications/gnome-ubuntu-panel.desktop"
 fi
 for xsf in "$CHROOT/usr/share/xsessions/ubuntu.desktop" "$CHROOT/usr/share/xsessions/ubuntu-xorg.desktop"; do
     if [ -f "$xsf" ]; then

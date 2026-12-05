@@ -738,6 +738,8 @@ export default class ZeravoDesktopExtension extends Extension {
                     this._snapHideTicks += 1;
                     if (this._snapHideTicks >= 3)
                         this._hideSnapLayouts();
+                } else if (this._snapPreview) {
+                    this._hideSnapPreview();
                 }
             }
         } catch (_e) {
@@ -746,6 +748,7 @@ export default class ZeravoDesktopExtension extends Extension {
 
     _showSnapLayouts(win, anchorX, anchorY) {
         this._hideSnapLayouts();
+        this._snapClosing = false;
         try {
             const isDark = (this._ifaceSettings?.get_string('color-scheme') || 'prefer-dark').includes('dark');
             const bgStyle = isDark
@@ -804,6 +807,8 @@ export default class ZeravoDesktopExtension extends Extension {
                             style: zoneIdle,
                         });
                         zBtn.connect('enter-event', () => {
+                            if (this._snapClosing || !this._snapBox || !this._snapBox.visible)
+                                return;
                             zBtn.style = zoneHover;
                             this._showSnapPreview(win, fx, fy, fw, fh);
                         });
@@ -812,8 +817,14 @@ export default class ZeravoDesktopExtension extends Extension {
                             this._hideSnapPreview();
                         });
                         const doSnap = () => {
+                            this._snapClosing = true;
+                            this._hideSnapPreview();
                             this._hideSnapLayouts();
                             this._snapWindowToZone(win, fx, fy, fw, fh);
+                            GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+                                this._hideSnapPreview();
+                                return GLib.SOURCE_REMOVE;
+                            });
                         };
                         zBtn.connect('clicked', doSnap);
                         this._snapActions.push({actor: zBtn, fn: doSnap});
@@ -848,6 +859,8 @@ export default class ZeravoDesktopExtension extends Extension {
     }
 
     _showSnapPreview(win, fx, fy, fw, fh) {
+        if (this._snapClosing || !this._snapBox || !this._snapBox.visible)
+            return;
         try {
             const monIdx = win.get_monitor();
             const wa = Main.layoutManager.getWorkAreaForMonitor(monIdx);
@@ -861,6 +874,7 @@ export default class ZeravoDesktopExtension extends Extension {
 
             if (!this._snapPreview) {
                 this._snapPreview = new St.Widget({
+                    name: 'zeravos-snap-preview',
                     reactive: false,
                     style: 'background-color: rgba(186, 224, 255, 0.30); border: 2px solid rgba(255, 255, 255, 0.88); border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);',
                 });
@@ -878,16 +892,31 @@ export default class ZeravoDesktopExtension extends Extension {
     }
 
     _hideSnapPreview() {
-        if (this._snapPreview) {
+        const preview = this._snapPreview;
+        this._snapPreview = null;
+        if (preview) {
+            try { preview.hide(); } catch (_e) {}
             try {
-                Main.uiGroup.remove_child(this._snapPreview);
-                this._snapPreview.destroy();
+                const parent = preview.get_parent();
+                if (parent)
+                    parent.remove_child(preview);
             } catch (_e) {}
-            this._snapPreview = null;
+            try { preview.destroy(); } catch (_e) {}
         }
+        // Sweep any orphan preview overlay just in case
+        try {
+            for (const child of Main.uiGroup.get_children()) {
+                if (child && child.name === 'zeravos-snap-preview') {
+                    try { child.hide(); } catch (_e) {}
+                    try { Main.uiGroup.remove_child(child); } catch (_e) {}
+                    try { child.destroy(); } catch (_e) {}
+                }
+            }
+        } catch (_e) {}
     }
 
     _snapWindowToZone(win, fx, fy, fw, fh) {
+        this._hideSnapPreview();
         try {
             const monIdx = win.get_monitor();
             const wa = Main.layoutManager.getWorkAreaForMonitor(monIdx);
@@ -904,18 +933,20 @@ export default class ZeravoDesktopExtension extends Extension {
             this._scheduleGeometryUpdate();
         } catch (_e) {
         }
+        this._hideSnapPreview();
     }
 
     _hideSnapLayouts() {
+        this._snapClosing = true;
         this._hideSnapPreview();
         this._snapActions = [];
         this._snapHideTicks = 0;
         if (this._snapBox) {
-            try {
-                Main.layoutManager.removeChrome(this._snapBox);
-                this._snapBox.destroy();
-            } catch (_e) {}
+            const box = this._snapBox;
             this._snapBox = null;
+            try { box.hide(); } catch (_e) {}
+            try { Main.layoutManager.removeChrome(box); } catch (_e) {}
+            try { box.destroy(); } catch (_e) {}
         }
     }
 
