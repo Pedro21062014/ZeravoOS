@@ -572,6 +572,8 @@ class AppearanceWindow(Adw.ApplicationWindow):
 
 class AppearanceApp(Adw.Application):
     def __init__(self):
+        GLib.set_prgname("org.zeravos.Appearance")
+        GLib.set_application_name(T("app_title"))
         super().__init__(application_id="org.zeravos.Appearance", flags=Gio.ApplicationFlags.FLAGS_NONE)
 
     def do_activate(self):

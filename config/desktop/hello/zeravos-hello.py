@@ -224,12 +224,16 @@ class HelloWindow(Adw.ApplicationWindow):
 
 class HelloApp(Adw.Application):
     def __init__(self):
+        GLib.set_prgname("org.zeravos.Hello")
+        GLib.set_application_name(T("hello_title"))
         super().__init__(application_id="org.zeravos.Hello")
 
     def do_activate(self):
         win = self.props.active_window
         if not win:
+            Gtk.Window.set_default_icon_name("zeravos-hello")
             win = HelloWindow(self)
+            win.set_icon_name("zeravos-hello")
         win.present()
 
 

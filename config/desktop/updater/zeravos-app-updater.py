@@ -593,13 +593,17 @@ class AppUpdaterWindow(Adw.ApplicationWindow):
 
 class AppUpdaterApp(Adw.Application):
     def __init__(self, start_tab="updates"):
+        GLib.set_prgname("org.zeravos.AppUpdater")
+        GLib.set_application_name(T("app_upd_title"))
         super().__init__(application_id="org.zeravos.AppUpdater")
         self.start_tab = start_tab
 
     def do_activate(self):
         win = self.props.active_window
         if not win:
+            Gtk.Window.set_default_icon_name("zeravos-app-updater")
             win = AppUpdaterWindow(self, start_tab=self.start_tab)
+            win.set_icon_name("zeravos-app-updater")
         elif self.start_tab == "apps":
             win.stack.set_visible_child_name("apps")
         win.present()

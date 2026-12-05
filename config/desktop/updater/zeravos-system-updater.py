@@ -415,12 +415,16 @@ echo "ZeravoOS atualizado para $TAG com sucesso!"
 
 class SystemUpdaterApp(Adw.Application):
     def __init__(self):
+        GLib.set_prgname("org.zeravos.SystemUpdater")
+        GLib.set_application_name(T("sys_upd_title"))
         super().__init__(application_id="org.zeravos.SystemUpdater")
 
     def do_activate(self):
         win = self.props.active_window
         if not win:
+            Gtk.Window.set_default_icon_name("zeravos-system-updater")
             win = SystemUpdaterWindow(self)
+            win.set_icon_name("zeravos-system-updater")
         win.present()
 
 

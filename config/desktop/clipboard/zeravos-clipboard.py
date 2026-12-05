@@ -325,6 +325,8 @@ def run_popup():
 
     class ClipboardApp(Adw.Application):
         def __init__(self):
+            GLib.set_prgname("org.zeravos.Clipboard")
+            GLib.set_application_name(T("clip_title"))
             super().__init__(application_id="org.zeravos.Clipboard")
 
         def do_activate(self):
@@ -332,7 +334,9 @@ def run_popup():
             if win:
                 win.close()
                 return
+            Gtk.Window.set_default_icon_name("zeravos-clipboard")
             win = ClipboardWindow(self)
+            win.set_icon_name("zeravos-clipboard")
             win.present()
 
     ClipboardApp().run(None)
