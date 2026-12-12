@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.zeravos-desktop" path="/org/gnome/shell/extensions/zeravos-desktop/">
+    <key name="liquid-glass" type="b">
+      <default>true</default>
+      <summary>Enable Liquid Glass effect</summary>
+      <description>Renders Apple-style optical Liquid Glass edge refraction and specular highlights on the Dock, menus, and popups.</description>
+    </key>
+  </schema>
+</schemalist>

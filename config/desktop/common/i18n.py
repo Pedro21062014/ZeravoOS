@@ -126,6 +126,9 @@ STRINGS = {
     "fx_3d_grp": {"pt": "Efeitos 3D & Janelas", "en": "3D & Window Effects", "es": "Efectos 3D y Ventanas", "fr": "Effets 3D & Fenêtres", "de": "3D- & Fenstereffekte", "it": "Effetti 3D e Finestre"},
     "cube_3d": {"pt": "Cubo 3D ao trocar de Workspace", "en": "3D Cube on Workspace switch", "es": "Cubo 3D al cambiar de espacio", "fr": "Cube 3D entre espaces de travail", "de": "3D-Würfel beim Arbeitsflächenwechsel", "it": "Cubo 3D cambio spazio di lavoro"},
     "wobbly_win": {"pt": "Janelas Gelatina (estilo Zorin OS)", "en": "Jelly / Wobbly Windows", "es": "Ventanas Gelatina (Wobbly)", "fr": "Fenêtres gélatineuses (Wobbly)", "de": "Wackelnde Fenster (Jelly)", "it": "Finestre gelatinose (Wobbly)"},
+    "liquid_glass": {"pt": "Liquid Glass", "en": "Liquid Glass", "es": "Liquid Glass", "fr": "Liquid Glass", "de": "Liquid Glass", "it": "Liquid Glass"},
+    "liquid_glass_sub": {"pt": "Refração óptica estilo macOS no Dock, menus e popups", "en": "macOS-style optical refraction on Dock, menus, and popups", "es": "Refracción óptica estilo macOS en Dock, menús y popups", "fr": "Réfraction optique style macOS sur le Dock et les menus", "de": "Optische macOS-Brechung für Dock, Menüs und Popups", "it": "Rifrazione ottica stile macOS su Dock, menu e popup"},
+    "preview_badge": {"pt": "Preview", "en": "Preview", "es": "Preview", "fr": "Preview", "de": "Preview", "it": "Preview"},
 
     # --- Clipboard ---
     "clip_title": {"pt": "Área de Transferência", "en": "Clipboard History", "es": "Historial del Portapapeles", "fr": "Historique du presse-papiers", "de": "Zwischenablage", "it": "Cronologia appunti"},

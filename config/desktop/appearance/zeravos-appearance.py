@@ -15,7 +15,7 @@ from i18n import T
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw, Gio, Gdk
+from gi.repository import Gtk, Adw, Gio, Gdk, GLib
 
 
 def gset(schema, key, val):
@@ -57,6 +57,15 @@ CSS = """
 .wp-card.active-card {
     border: 2px solid #3584e4;
     background-color: alpha(#3584e4, 0.14);
+}
+.preview-badge {
+    background-color: #0a84ff;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
 }
 """
 
@@ -121,13 +130,18 @@ class AppearanceWindow(Adw.ApplicationWindow):
             scheme = gget("org.gnome.desktop.interface", "color-scheme")
             mode = "dark" if "dark" in scheme else "light"
         d2d = "org.gnome.shell.extensions.dash2dock-lite"
+        glass_on = gget("org.gnome.shell.extensions.zeravos-desktop", "liquid-glass") != "false"
         if mode == "dark":
-            gset(d2d, "background-color", "(0.10, 0.10, 0.13, 0.76)")
-            gset(d2d, "border-color", "(1.0, 1.0, 1.0, 0.14)")
+            bg = "(0.06, 0.08, 0.12, 0.02)" if glass_on else "(0.10, 0.10, 0.13, 0.76)"
+            border = "(1.0, 1.0, 1.0, 0.0)" if glass_on else "(1.0, 1.0, 1.0, 0.14)"
+            gset(d2d, "background-color", bg)
+            gset(d2d, "border-color", border)
             gset(d2d, "running-indicator-color", "(1.0, 1.0, 1.0, 0.92)")
         else:
-            gset(d2d, "background-color", "(0.94, 0.95, 0.97, 0.84)")
-            gset(d2d, "border-color", "(0.0, 0.0, 0.0, 0.12)")
+            bg = "(0.96, 0.98, 1.00, 0.02)" if glass_on else "(0.94, 0.95, 0.97, 0.84)"
+            border = "(1.0, 1.0, 1.0, 0.0)" if glass_on else "(0.0, 0.0, 0.0, 0.12)"
+            gset(d2d, "background-color", bg)
+            gset(d2d, "border-color", border)
             gset(d2d, "running-indicator-color", "(0.12, 0.12, 0.15, 0.90)")
 
     def _build_layouts_page(self):
@@ -412,6 +426,29 @@ class AppearanceWindow(Adw.ApplicationWindow):
 
         effects_group = Adw.PreferencesGroup(title=T("fx_3d_grp"))
         root.append(effects_group)
+
+        # Liquid Glass toggle with blue "Preview" badge
+        zd_schema = "org.gnome.shell.extensions.zeravos-desktop"
+        cur_glass = gget(zd_schema, "liquid-glass") != "false"
+        lg_row = Adw.ActionRow(
+            title=T("liquid_glass"),
+            subtitle=T("liquid_glass_sub"),
+        )
+        preview_badge = Gtk.Label(label=T("preview_badge"), valign=Gtk.Align.CENTER)
+        preview_badge.add_css_class("preview-badge")
+        lg_switch = Gtk.Switch(active=cur_glass, valign=Gtk.Align.CENTER)
+
+        def on_lg_toggled(sw, _p):
+            active = sw.get_active()
+            gset(zd_schema, "liquid-glass", "true" if active else "false")
+            self._sync_dock_theme()
+            self._toast(f"Liquid Glass {'ativado' if active else 'desativado'}")
+
+        lg_switch.connect("notify::active", on_lg_toggled)
+        lg_row.add_suffix(preview_badge)
+        lg_row.add_suffix(lg_switch)
+        lg_row.set_activatable_widget(lg_switch)
+        effects_group.add(lg_row)
 
         cube_uuid = "desktop-cube@schneegans.github.com"
         cube_row = Adw.SwitchRow(title=T("cube_3d"))

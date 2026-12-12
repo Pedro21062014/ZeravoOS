@@ -80,3 +80,6 @@ custom-keybindings=['/org/gnome/settings-daemon/plugins/media-keys/custom-keybin
 name='ZeravoOS Clipboard History'
 command='/usr/local/bin/zeravos-clipboard --popup'
 binding='<Shift><Super>v'
+
+[org/gnome/shell/extensions/zeravos-desktop]
+liquid-glass=true

@@ -1,0 +1,65 @@
+/* ZeravoOS Liquid Glass — transparent surface overrides while GLSL shader renders optical glass */
+
+.zeravos-liquid-glass-surface {
+    background-color: transparent !important;
+    background-gradient-direction: none !important;
+    border-color: transparent !important;
+    border-width: 0px !important;
+    box-shadow: none !important;
+}
+
+.zeravos-liquid-glass-boxpointer {
+    -arrow-background-color: transparent !important;
+    -arrow-border-color: transparent !important;
+    -arrow-border-width: 0px !important;
+}
+
+/* Translucent glass pills inside Quick Settings when Liquid Glass is active */
+.zeravos-liquid-glass-surface .quick-toggle,
+.zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle,
+.zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle-menu-button,
+.zeravos-liquid-glass-surface .icon-button {
+    background-color: rgba(255, 255, 255, 0.11) !important;
+    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+}
+
+.zeravos-liquid-glass-surface .quick-toggle:hover,
+.zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle:hover,
+.zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle-menu-button:hover,
+.zeravos-liquid-glass-surface .icon-button:hover {
+    background-color: rgba(255, 255, 255, 0.19) !important;
+}
+
+.zeravos-liquid-glass-surface .quick-toggle:checked,
+.zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle:checked {
+    background-color: rgba(10, 132, 255, 0.85) !important;
+    border-color: rgba(120, 190, 255, 0.55) !important;
+}
+
+/* Light mode adjustments */
+.zeravos-liquid-glass-light .quick-toggle,
+.zeravos-liquid-glass-light .quick-menu-toggle .quick-toggle,
+.zeravos-liquid-glass-light .quick-menu-toggle .quick-toggle-menu-button,
+.zeravos-liquid-glass-light .icon-button {
+    background-color: rgba(255, 255, 255, 0.42) !important;
+    border: 1px solid rgba(255, 255, 255, 0.60) !important;
+    color: #111827 !important;
+}
+
+.zeravos-liquid-glass-surface .popup-menu-item:hover,
+.zeravos-liquid-glass-surface .popup-menu-item:active {
+    background-color: rgba(255, 255, 255, 0.16) !important;
+    border-radius: 9px;
+}
+
+/* Calendar inner elements stay transparent over Liquid Glass */
+.zeravos-liquid-glass-surface .calendar,
+.zeravos-liquid-glass-surface .datemenu-today-button,
+.zeravos-liquid-glass-surface .message-list,
+.zeravos-liquid-glass-surface .message-list-sections,
+.zeravos-liquid-glass-surface .world-clocks-button,
+.zeravos-liquid-glass-surface .weather-button,
+.zeravos-liquid-glass-surface .events-button {
+    background-color: transparent !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+}

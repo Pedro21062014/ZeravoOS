@@ -457,26 +457,27 @@ assert old in s, "label anchor not found in animator.js"
 open(p, "w", encoding="utf-8").write(s.replace(old, new, 1))
 D2D_ANIM_PATCH_EOF
 
+# ZeravoOS Desktop extension: boot straight to the desktop + Dock + Liquid Glass + Snap Layouts
+rm -rf "$EXT_DIR/zeravos-desktop@zeravos.org"
+cp -r "$REPO_DIR/config/desktop/gnome/extensions/zeravos-desktop@zeravos.org" "$EXT_DIR/"
+chmod -R a+rX "$EXT_DIR/zeravos-desktop@zeravos.org"
+
 # Install extension GSettings schemas globally so Appearance app & dconf can configure them
 cp "$EXT_DIR/$D2D_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 cp "$EXT_DIR/$LAMP_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 cp "$EXT_DIR/$CUBE_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 cp "$EXT_DIR/$WOBBLY_UUID/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
+cp "$EXT_DIR/zeravos-desktop@zeravos.org/schemas/"*.gschema.xml "$CHROOT/usr/share/glib-2.0/schemas/" 2>/dev/null || true
 chroot "$CHROOT" glib-compile-schemas /usr/share/glib-2.0/schemas/
 
 # IMPORTANT: GNOME Shell 45+ Extension.getSettings() loads <ext>/schemas/gschemas.compiled whenever the
 # schemas/ directory exists. Zips from extensions.gnome.org ship only the .xml, so without compiling here
 # the extension crashes on enable (=> no Dock at all on the desktop).
-for uuid in "$D2D_UUID" "$LAMP_UUID" "$CUBE_UUID" "$WOBBLY_UUID"; do
+for uuid in "$D2D_UUID" "$LAMP_UUID" "$CUBE_UUID" "$WOBBLY_UUID" "zeravos-desktop@zeravos.org"; do
     chroot "$CHROOT" glib-compile-schemas --strict "/usr/share/gnome-shell/extensions/$uuid/schemas/"
     test -f "$EXT_DIR/$uuid/schemas/gschemas.compiled" || { echo "ERRO: gschemas.compiled ausente em $uuid" >&2; exit 1; }
 done
-chmod -R a+rX "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID" "$EXT_DIR/$CUBE_UUID" "$EXT_DIR/$WOBBLY_UUID"
-
-# ZeravoOS Desktop extension: boot straight to the desktop + Dock (skip the Activities overview at login)
-rm -rf "$EXT_DIR/zeravos-desktop@zeravos.org"
-cp -r "$REPO_DIR/config/desktop/gnome/extensions/zeravos-desktop@zeravos.org" "$EXT_DIR/"
-chmod -R a+rX "$EXT_DIR/zeravos-desktop@zeravos.org"
+chmod -R a+rX "$EXT_DIR/$D2D_UUID" "$EXT_DIR/$LAMP_UUID" "$EXT_DIR/$CUBE_UUID" "$EXT_DIR/$WOBBLY_UUID" "$EXT_DIR/zeravos-desktop@zeravos.org"
 
 # Shared ZeravoOS i18n module (auto-detects system language for all custom apps)
 mkdir -p "$CHROOT/usr/local/lib/zeravos"

@@ -16,6 +16,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {LiquidGlassManager} from './liquidGlass.js';
 
 const D2D_UUID = 'dash2dock-lite@icedman.github.com';
 const UBD_UUID = 'ubuntu-dock@ubuntu.com';
@@ -41,6 +42,9 @@ export default class ZeravoDesktopExtension extends Extension {
         this._snapHideTicks = 0;
         this._snapPollTimer = 0;
         this._wmPrefs = this._trySettings('org.gnome.desktop.wm.preferences');
+        this._ownSettings = this._loadOwnSettings();
+        this._liquidGlass = new LiquidGlassManager(this);
+        this._liquidGlassId = 0;
 
         if (Main.layoutManager._startingUp) {
             this._realHasOverview = Main.sessionMode.hasOverview;
@@ -63,6 +67,7 @@ export default class ZeravoDesktopExtension extends Extension {
                 this._disableOtherDock(UBD_UUID);
                 GLib.timeout_add(GLib.PRIORITY_DEFAULT, 600, () => {
                     this._updateAllIconGeometries();
+                    this._syncLiquidGlass();
                     return GLib.SOURCE_REMOVE;
                 });
             }
@@ -78,7 +83,14 @@ export default class ZeravoDesktopExtension extends Extension {
         this._colorSchemeId = this._ifaceSettings.connect('changed::color-scheme', () => {
             this._syncSystemTheme();
         });
+        if (this._ownSettings) {
+            this._liquidGlassId = this._ownSettings.connect('changed::liquid-glass', () => {
+                this._syncLiquidGlass();
+                this._syncSystemTheme();
+            });
+        }
         this._syncSystemTheme();
+        this._syncLiquidGlass();
 
         // Keep window icon geometry updated for Magic Lamp minimize/unminimize
         this._d2dSettings = this._trySettings('org.gnome.shell.extensions.dash2dock-lite');
@@ -624,6 +636,14 @@ export default class ZeravoDesktopExtension extends Extension {
                 py = Math.max(monitor.y + 36, Math.min(py, monitor.y + monitor.height - natH - 12));
             }
             this._previewBox.set_position(Math.round(px), Math.round(py));
+            if (this._liquidGlass?.enabled) {
+                this._liquidGlass.attach(this._previewBox, {
+                    radius: 14,
+                    bezel: 16,
+                    refract: 0.90,
+                    transparentHost: true,
+                });
+            }
             if (Main.layoutManager._queueUpdateRegions)
                 Main.layoutManager._queueUpdateRegions();
         } catch (_e) {
@@ -635,6 +655,7 @@ export default class ZeravoDesktopExtension extends Extension {
         this._previewActions = [];
         if (this._previewBox) {
             try {
+                this._liquidGlass?.detach(this._previewBox);
                 Main.layoutManager.removeChrome(this._previewBox);
                 this._previewBox.destroy();
             } catch (_e) {}
@@ -851,6 +872,14 @@ export default class ZeravoDesktopExtension extends Extension {
                 py = Math.max(monitor.y + 34, Math.min(py, monitor.y + monitor.height - natH - 12));
             }
             this._snapBox.set_position(px, py);
+            if (this._liquidGlass?.enabled) {
+                this._liquidGlass.attach(this._snapBox, {
+                    radius: 14,
+                    bezel: 16,
+                    refract: 0.90,
+                    transparentHost: true,
+                });
+            }
             if (Main.layoutManager._queueUpdateRegions)
                 Main.layoutManager._queueUpdateRegions();
         } catch (_e) {
@@ -944,6 +973,7 @@ export default class ZeravoDesktopExtension extends Extension {
         if (this._snapBox) {
             const box = this._snapBox;
             this._snapBox = null;
+            try { this._liquidGlass?.detach(box); } catch (_e) {}
             try { box.hide(); } catch (_e) {}
             try { Main.layoutManager.removeChrome(box); } catch (_e) {}
             try { box.destroy(); } catch (_e) {}
@@ -976,6 +1006,35 @@ export default class ZeravoDesktopExtension extends Extension {
         return null;
     }
 
+    _loadOwnSettings() {
+        try {
+            return this.getSettings('org.gnome.shell.extensions.zeravos-desktop');
+        } catch (_e) {
+            return this._trySettings('org.gnome.shell.extensions.zeravos-desktop');
+        }
+    }
+
+    _isLiquidGlassEnabled() {
+        try {
+            if (this._ownSettings)
+                return this._ownSettings.get_boolean('liquid-glass');
+        } catch (_e) {}
+        return true;
+    }
+
+    _syncLiquidGlass() {
+        if (!this._liquidGlass)
+            return;
+        const scheme = this._ifaceSettings?.get_string('color-scheme') || 'prefer-dark';
+        const isDark = scheme.includes('dark');
+        if (this._isLiquidGlassEnabled()) {
+            this._liquidGlass.enable(isDark);
+            this._liquidGlass.setDarkMode(isDark);
+        } else {
+            this._liquidGlass.disable();
+        }
+    }
+
     _syncSystemTheme() {
         if (this._syncingTheme || !this._ifaceSettings)
             return;
@@ -983,6 +1042,7 @@ export default class ZeravoDesktopExtension extends Extension {
         try {
             const scheme = this._ifaceSettings.get_string('color-scheme') || 'prefer-dark';
             const isDark = scheme.includes('dark');
+            const glassOn = this._isLiquidGlassEnabled();
 
             const gtkTheme = isDark ? 'WhiteSur-Dark' : 'WhiteSur-Light';
             const iconTheme = isDark ? 'Papirus-Dark' : 'Papirus-Light';
@@ -998,8 +1058,12 @@ export default class ZeravoDesktopExtension extends Extension {
 
             const d2d = this._trySettings('org.gnome.shell.extensions.dash2dock-lite');
             if (d2d) {
-                const bg = isDark ? [0.10, 0.10, 0.13, 0.76] : [0.94, 0.95, 0.97, 0.84];
-                const border = isDark ? [1.0, 1.0, 1.0, 0.14] : [0.0, 0.0, 0.0, 0.12];
+                const bg = glassOn
+                    ? (isDark ? [0.06, 0.08, 0.12, 0.02] : [0.96, 0.98, 1.00, 0.02])
+                    : (isDark ? [0.10, 0.10, 0.13, 0.76] : [0.94, 0.95, 0.97, 0.84]);
+                const border = glassOn
+                    ? [1.0, 1.0, 1.0, 0.0]
+                    : (isDark ? [1.0, 1.0, 1.0, 0.14] : [0.0, 0.0, 0.0, 0.12]);
                 const indicator = isDark ? [1.0, 1.0, 1.0, 0.92] : [0.12, 0.12, 0.15, 0.90];
                 d2d.set_value('background-color', new GLib.Variant('(dddd)', bg));
                 d2d.set_value('border-color', new GLib.Variant('(dddd)', border));
@@ -1014,6 +1078,9 @@ export default class ZeravoDesktopExtension extends Extension {
                     isDark ? 'rgba(24, 24, 30, 0.78)' : 'rgba(242, 243, 247, 0.84)'
                 );
             }
+
+            if (this._liquidGlass)
+                this._liquidGlass.setDarkMode(isDark);
 
             // Sync GTK4 (~/.config/gtk-4.0) so Libadwaita apps match the theme
             const srcGtk4 = `/usr/share/themes/${gtkTheme}/gtk-4.0`;
@@ -1168,6 +1235,14 @@ export default class ZeravoDesktopExtension extends Extension {
             this._ifaceSettings.disconnect(this._colorSchemeId);
             this._colorSchemeId = 0;
         }
+        if (this._liquidGlassId && this._ownSettings) {
+            this._ownSettings.disconnect(this._liquidGlassId);
+            this._liquidGlassId = 0;
+        }
+        if (this._liquidGlass) {
+            try { this._liquidGlass.disable(); } catch (_e) {}
+            this._liquidGlass = null;
+        }
         for (const [obj, id] of this._signals) {
             try { obj.disconnect(id); } catch (_e) {}
         }
@@ -1177,6 +1252,7 @@ export default class ZeravoDesktopExtension extends Extension {
         }
         this._winSignals = [];
         this._ifaceSettings = null;
+        this._ownSettings = null;
         this._d2dSettings = null;
     }
 }
