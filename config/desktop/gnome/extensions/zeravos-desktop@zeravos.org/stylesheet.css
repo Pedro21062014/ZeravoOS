@@ -1,4 +1,4 @@
-/* ZeravoOS Liquid Glass — transparent surface overrides while GLSL shader renders optical glass */
+/* ZeravoOS Liquid Glass — clean transparent surface overrides (preserves native pill shapes & sizing) */
 
 .zeravos-liquid-glass-surface {
     background-color: transparent !important;
@@ -14,26 +14,28 @@
     -arrow-border-width: 0px !important;
 }
 
-/* Translucent glass pills inside Quick Settings when Liquid Glass is active */
+/* Soft translucent pills inside Quick Settings without changing borders or geometry */
 .zeravos-liquid-glass-surface .quick-toggle,
 .zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle,
 .zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle-menu-button,
 .zeravos-liquid-glass-surface .icon-button {
-    background-color: rgba(255, 255, 255, 0.11) !important;
-    border: 1px solid rgba(255, 255, 255, 0.16) !important;
+    background-color: rgba(255, 255, 255, 0.12) !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
 }
 
 .zeravos-liquid-glass-surface .quick-toggle:hover,
 .zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle:hover,
 .zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle-menu-button:hover,
 .zeravos-liquid-glass-surface .icon-button:hover {
-    background-color: rgba(255, 255, 255, 0.19) !important;
+    background-color: rgba(255, 255, 255, 0.20) !important;
 }
 
 .zeravos-liquid-glass-surface .quick-toggle:checked,
-.zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle:checked {
-    background-color: rgba(10, 132, 255, 0.85) !important;
-    border-color: rgba(120, 190, 255, 0.55) !important;
+.zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle:checked,
+.zeravos-liquid-glass-surface .quick-menu-toggle .quick-toggle-menu-button:checked {
+    background-color: rgba(10, 132, 255, 0.88) !important;
+    border-color: transparent !important;
 }
 
 /* Light mode adjustments */
@@ -41,8 +43,8 @@
 .zeravos-liquid-glass-light .quick-menu-toggle .quick-toggle,
 .zeravos-liquid-glass-light .quick-menu-toggle .quick-toggle-menu-button,
 .zeravos-liquid-glass-light .icon-button {
-    background-color: rgba(255, 255, 255, 0.42) !important;
-    border: 1px solid rgba(255, 255, 255, 0.60) !important;
+    background-color: rgba(255, 255, 255, 0.45) !important;
+    border-color: transparent !important;
     color: #111827 !important;
 }
 
@@ -61,5 +63,5 @@
 .zeravos-liquid-glass-surface .weather-button,
 .zeravos-liquid-glass-surface .events-button {
     background-color: transparent !important;
-    border-color: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.10) !important;
 }

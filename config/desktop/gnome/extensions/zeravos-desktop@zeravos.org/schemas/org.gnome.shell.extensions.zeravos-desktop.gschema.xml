@@ -6,5 +6,11 @@
       <summary>Enable Liquid Glass effect</summary>
       <description>Renders Apple-style optical Liquid Glass edge refraction and specular highlights on the Dock, menus, and popups.</description>
     </key>
+    <key name="liquid-glass-transparency" type="d">
+      <default>0.72</default>
+      <range min="0.10" max="0.95"/>
+      <summary>Liquid Glass transparency level</summary>
+      <description>Controls how transparent the Liquid Glass surface is (0.10 = more tinted/opaque, 0.95 = ultra-clear crystal).</description>
+    </key>
   </schema>
 </schemalist>

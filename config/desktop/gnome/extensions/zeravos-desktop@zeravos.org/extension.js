@@ -83,10 +83,14 @@ export default class ZeravoDesktopExtension extends Extension {
         this._colorSchemeId = this._ifaceSettings.connect('changed::color-scheme', () => {
             this._syncSystemTheme();
         });
+        this._liquidGlassTransparencyId = 0;
         if (this._ownSettings) {
             this._liquidGlassId = this._ownSettings.connect('changed::liquid-glass', () => {
                 this._syncLiquidGlass();
                 this._syncSystemTheme();
+            });
+            this._liquidGlassTransparencyId = this._ownSettings.connect('changed::liquid-glass-transparency', () => {
+                this._syncLiquidGlass();
             });
         }
         this._syncSystemTheme();
@@ -1022,11 +1026,20 @@ export default class ZeravoDesktopExtension extends Extension {
         return true;
     }
 
+    _getLiquidGlassTransparency() {
+        try {
+            if (this._ownSettings)
+                return this._ownSettings.get_double('liquid-glass-transparency');
+        } catch (_e) {}
+        return 0.72;
+    }
+
     _syncLiquidGlass() {
         if (!this._liquidGlass)
             return;
         const scheme = this._ifaceSettings?.get_string('color-scheme') || 'prefer-dark';
         const isDark = scheme.includes('dark');
+        this._liquidGlass.setTransparency(this._getLiquidGlassTransparency());
         if (this._isLiquidGlassEnabled()) {
             this._liquidGlass.enable(isDark);
             this._liquidGlass.setDarkMode(isDark);
@@ -1238,6 +1251,10 @@ export default class ZeravoDesktopExtension extends Extension {
         if (this._liquidGlassId && this._ownSettings) {
             this._ownSettings.disconnect(this._liquidGlassId);
             this._liquidGlassId = 0;
+        }
+        if (this._liquidGlassTransparencyId && this._ownSettings) {
+            this._ownSettings.disconnect(this._liquidGlassTransparencyId);
+            this._liquidGlassTransparencyId = 0;
         }
         if (this._liquidGlass) {
             try { this._liquidGlass.disable(); } catch (_e) {}

@@ -83,3 +83,4 @@ binding='<Shift><Super>v'
 
 [org/gnome/shell/extensions/zeravos-desktop]
 liquid-glass=true
+liquid-glass-transparency=0.72

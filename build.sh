@@ -569,6 +569,13 @@ if [ -f "$CHROOT/usr/share/applications/software-properties-gtk.desktop" ]; then
         && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$CHROOT/usr/local/share/applications/software-properties-gtk.desktop" \
         || echo "NoDisplay=true" >> "$CHROOT/usr/local/share/applications/software-properties-gtk.desktop"
 fi
+# Hide duplicate GNOME Tweaks launcher (all theme, font, window, top bar & touchpad features are unified in ZeravoOS Appearance)
+if [ -f "$CHROOT/usr/share/applications/org.gnome.tweaks.desktop" ]; then
+    cp "$CHROOT/usr/share/applications/org.gnome.tweaks.desktop" "$CHROOT/usr/local/share/applications/org.gnome.tweaks.desktop"
+    grep -q "^NoDisplay=" "$CHROOT/usr/local/share/applications/org.gnome.tweaks.desktop" \
+        && sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$CHROOT/usr/local/share/applications/org.gnome.tweaks.desktop" \
+        || echo "NoDisplay=true" >> "$CHROOT/usr/local/share/applications/org.gnome.tweaks.desktop"
+fi
 
 # Use Zorin OS Software logo for Programas (GNOME Software) everywhere
 if [ -f "$CHROOT/usr/share/applications/org.gnome.Software.desktop" ]; then

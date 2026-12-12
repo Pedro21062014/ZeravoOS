@@ -15,7 +15,8 @@ from i18n import T
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Gtk, Adw, Gio, Gdk, GLib
+gi.require_version("Pango", "1.0")
+from gi.repository import Gtk, Adw, Gio, Gdk, GLib, Pango
 
 
 def gset(schema, key, val):
@@ -28,6 +29,48 @@ def gget(schema, key):
         capture_output=True, text=True, check=False
     )
     return res.stdout.strip().strip("'")
+
+
+def _scan_dirs(paths, predicate):
+    found = set()
+    for base in paths:
+        if not os.path.isdir(base):
+            continue
+        try:
+            for entry in os.listdir(base):
+                if entry.startswith("."):
+                    continue
+                full = os.path.join(base, entry)
+                if os.path.isdir(full) and predicate(full, entry):
+                    found.add(entry)
+        except Exception:
+            pass
+    return sorted(found, key=lambda s: s.lower())
+
+
+def scan_icon_themes():
+    dirs = ["/usr/share/icons", os.path.expanduser("~/.local/share/icons"), os.path.expanduser("~/.icons")]
+    return _scan_dirs(dirs, lambda p, n: os.path.isfile(os.path.join(p, "index.theme")) and n not in ("default", "hicolor", "locolor"))
+
+
+def scan_cursor_themes():
+    dirs = ["/usr/share/icons", os.path.expanduser("~/.local/share/icons"), os.path.expanduser("~/.icons")]
+    return _scan_dirs(dirs, lambda p, _n: os.path.isdir(os.path.join(p, "cursors")))
+
+
+def scan_gtk_themes():
+    dirs = ["/usr/share/themes", os.path.expanduser("~/.local/share/themes"), os.path.expanduser("~/.themes")]
+    return _scan_dirs(dirs, lambda p, _n: os.path.isdir(os.path.join(p, "gtk-3.0")) or os.path.isdir(os.path.join(p, "gtk-4.0")))
+
+
+def scan_shell_themes():
+    dirs = ["/usr/share/themes", os.path.expanduser("~/.local/share/themes"), os.path.expanduser("~/.themes")]
+    return _scan_dirs(dirs, lambda p, _n: os.path.isdir(os.path.join(p, "gnome-shell")))
+
+
+def scan_sound_themes():
+    dirs = ["/usr/share/sounds", os.path.expanduser("~/.local/share/sounds")]
+    return _scan_dirs(dirs, lambda p, _n: os.path.isfile(os.path.join(p, "index.theme")))
 
 
 CSS = """
@@ -74,7 +117,7 @@ class AppearanceWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title=T("app_title"))
         self.set_icon_name("zeravos-appearance")
-        self.set_default_size(760, 600)
+        self.set_default_size(840, 640)
 
         provider = Gtk.CssProvider()
         provider.load_from_string(CSS)
@@ -104,6 +147,9 @@ class AppearanceWindow(Adw.ApplicationWindow):
 
         p3 = stack.add_titled(self._build_fonts_dock_page(), "fonts", T("tab_fonts_fx"))
         p3.set_icon_name("preferences-desktop-font-symbolic")
+
+        p4 = stack.add_titled(self._build_windows_bar_page(), "windows", T("tab_windows_bar"))
+        p4.set_icon_name("preferences-system-windows-symbolic")
 
         self._iface_settings = Gio.Settings.new("org.gnome.desktop.interface")
         self._iface_settings.connect("changed::color-scheme", lambda _s, _k: self._update_theme_buttons())
@@ -213,6 +259,37 @@ class AppearanceWindow(Adw.ApplicationWindow):
         mode_row.add_suffix(mode_box)
         mode_group.add(mode_row)
 
+        # Advanced Themes (unified from GNOME Tweaks)
+        themes_group = Adw.PreferencesGroup(title=T("themes_adv_grp"))
+        root.append(themes_group)
+
+        def add_theme_combo(title, items, schema, key, on_extra=None):
+            cur = gget(schema, key)
+            opts = list(items)
+            if cur and cur not in opts:
+                opts.insert(0, cur)
+            if not opts:
+                return
+            row = Adw.ComboRow(title=title)
+            row.set_model(Gtk.StringList.new(opts))
+            if cur in opts:
+                row.set_selected(opts.index(cur))
+            def on_sel(r, _p):
+                idx = r.get_selected()
+                if 0 <= idx < len(opts):
+                    val = opts[idx]
+                    gset(schema, key, val)
+                    if on_extra:
+                        on_extra(val)
+            row.connect("notify::selected", on_sel)
+            themes_group.add(row)
+
+        add_theme_combo(T("theme_icons"), scan_icon_themes(), "org.gnome.desktop.interface", "icon-theme")
+        add_theme_combo(T("theme_cursor"), scan_cursor_themes(), "org.gnome.desktop.interface", "cursor-theme")
+        add_theme_combo(T("theme_gtk"), scan_gtk_themes(), "org.gnome.desktop.interface", "gtk-theme")
+        add_theme_combo(T("theme_shell"), scan_shell_themes(), "org.gnome.shell.extensions.user-theme", "name")
+        add_theme_combo(T("theme_sound"), scan_sound_themes(), "org.gnome.desktop.sound", "theme-name")
+
         shortcuts_group = Adw.PreferencesGroup(
             title=T("kb_shortcuts"),
             description=T("kb_desc")
@@ -318,23 +395,57 @@ class AppearanceWindow(Adw.ApplicationWindow):
         font_group = Adw.PreferencesGroup(title=T("fonts_scale"))
         root.append(font_group)
 
-        iface_fonts = ["Inter 10", "Inter 11", "Ubuntu 10", "Cantarell 10", "DejaVu Sans 10"]
-        iface_row = Adw.ComboRow(title="UI Font")
-        iface_row.set_model(Gtk.StringList.new(iface_fonts))
-        iface_row.connect("notify::selected", lambda r, _p: gset(
-            "org.gnome.desktop.interface", "font-name", iface_fonts[r.get_selected()]
-        ))
-        font_group.add(iface_row)
+        def add_font_row(title, schema, key, fallback):
+            cur = gget(schema, key) or fallback
+            row = Adw.ActionRow(title=title)
+            dlg = Gtk.FontDialog()
+            btn = Gtk.FontDialogButton(dialog=dlg, valign=Gtk.Align.CENTER)
+            try:
+                btn.set_font_desc(Pango.FontDescription.from_string(cur))
+            except Exception:
+                pass
 
-        mono_fonts = ["JetBrains Mono 10", "JetBrains Mono 11", "Ubuntu Mono 11", "DejaVu Sans Mono 10"]
-        mono_row = Adw.ComboRow(title="Monospace Font")
-        mono_row.set_model(Gtk.StringList.new(mono_fonts))
-        mono_row.connect("notify::selected", lambda r, _p: gset(
-            "org.gnome.desktop.interface", "monospace-font-name", mono_fonts[r.get_selected()]
-        ))
-        font_group.add(mono_row)
+            def on_font_changed(b, _p):
+                fd = b.get_font_desc()
+                if fd:
+                    gset(schema, key, fd.to_string())
 
-        scale_row = Adw.ActionRow(title="Text Scaling")
+            btn.connect("notify::font-desc", on_font_changed)
+            row.add_suffix(btn)
+            font_group.add(row)
+
+        add_font_row(T("font_ui"), "org.gnome.desktop.interface", "font-name", "Inter 10")
+        add_font_row(T("font_doc"), "org.gnome.desktop.interface", "document-font-name", "Inter 10")
+        add_font_row(T("font_mono"), "org.gnome.desktop.interface", "monospace-font-name", "JetBrains Mono 10")
+        add_font_row(T("font_titlebar"), "org.gnome.desktop.wm.preferences", "titlebar-font", "Inter SemiBold 10")
+
+        hint_vals = [("full", "Full"), ("medium", "Medium"), ("slight", "Slight"), ("none", "None")]
+        cur_hint = gget("org.gnome.desktop.interface", "font-hinting") or "slight"
+        hint_row = Adw.ComboRow(title=T("font_hinting"))
+        hint_row.set_model(Gtk.StringList.new([lbl for _, lbl in hint_vals]))
+        for i, (k, _) in enumerate(hint_vals):
+            if k == cur_hint:
+                hint_row.set_selected(i)
+                break
+        hint_row.connect("notify::selected", lambda r, _p: gset(
+            "org.gnome.desktop.interface", "font-hinting", hint_vals[r.get_selected()][0]
+        ))
+        font_group.add(hint_row)
+
+        aa_vals = [("rgba", "Subpixel (LCD)"), ("grayscale", "Grayscale"), ("none", "None")]
+        cur_aa = gget("org.gnome.desktop.interface", "font-antialiasing") or "grayscale"
+        aa_row = Adw.ComboRow(title=T("font_aa"))
+        aa_row.set_model(Gtk.StringList.new([lbl for _, lbl in aa_vals]))
+        for i, (k, _) in enumerate(aa_vals):
+            if k == cur_aa:
+                aa_row.set_selected(i)
+                break
+        aa_row.connect("notify::selected", lambda r, _p: gset(
+            "org.gnome.desktop.interface", "font-antialiasing", aa_vals[r.get_selected()][0]
+        ))
+        font_group.add(aa_row)
+
+        scale_row = Adw.ActionRow(title=T("text_scale"))
         scale_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, valign=Gtk.Align.CENTER)
         for lbl, val in [("90%", "0.9"), ("100%", "1.0"), ("115%", "1.15"), ("125%", "1.25")]:
             b = Gtk.Button(label=lbl)
@@ -430,6 +541,12 @@ class AppearanceWindow(Adw.ApplicationWindow):
         # Liquid Glass toggle with blue "Preview" badge
         zd_schema = "org.gnome.shell.extensions.zeravos-desktop"
         cur_glass = gget(zd_schema, "liquid-glass") != "false"
+        try:
+            cur_transp = float(gget(zd_schema, "liquid-glass-transparency") or "0.72")
+        except Exception:
+            cur_transp = 0.72
+        cur_transp = max(0.10, min(0.95, cur_transp))
+
         lg_row = Adw.ActionRow(
             title=T("liquid_glass"),
             subtitle=T("liquid_glass_sub"),
@@ -438,9 +555,34 @@ class AppearanceWindow(Adw.ApplicationWindow):
         preview_badge.add_css_class("preview-badge")
         lg_switch = Gtk.Switch(active=cur_glass, valign=Gtk.Align.CENTER)
 
+        # Liquid Glass Transparency slider (live)
+        lg_transp_row = Adw.ActionRow(
+            title=T("liquid_glass_transp"),
+            subtitle=T("liquid_glass_transp_sub"),
+        )
+        lg_transp_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, valign=Gtk.Align.CENTER)
+        lg_transp_lbl = Gtk.Label(label=f"{int(round(cur_transp * 100))}%", width_chars=4)
+        lg_transp_lbl.add_css_class("dim-label")
+        lg_transp_scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0.10, 0.95, 0.01)
+        lg_transp_scale.set_size_request(190, -1)
+        lg_transp_scale.set_value(cur_transp)
+        lg_transp_scale.set_draw_value(False)
+
+        def on_transp_changed(s):
+            v = round(s.get_value(), 2)
+            lg_transp_lbl.set_label(f"{int(round(v * 100))}%")
+            gset(zd_schema, "liquid-glass-transparency", v)
+
+        lg_transp_scale.connect("value-changed", on_transp_changed)
+        lg_transp_box.append(lg_transp_scale)
+        lg_transp_box.append(lg_transp_lbl)
+        lg_transp_row.add_suffix(lg_transp_box)
+        lg_transp_row.set_sensitive(cur_glass)
+
         def on_lg_toggled(sw, _p):
             active = sw.get_active()
             gset(zd_schema, "liquid-glass", "true" if active else "false")
+            lg_transp_row.set_sensitive(active)
             self._sync_dock_theme()
             self._toast(f"Liquid Glass {'ativado' if active else 'desativado'}")
 
@@ -449,6 +591,7 @@ class AppearanceWindow(Adw.ApplicationWindow):
         lg_row.add_suffix(lg_switch)
         lg_row.set_activatable_widget(lg_switch)
         effects_group.add(lg_row)
+        effects_group.add(lg_transp_row)
 
         cube_uuid = "desktop-cube@schneegans.github.com"
         cube_row = Adw.SwitchRow(title=T("cube_3d"))
@@ -465,6 +608,121 @@ class AppearanceWindow(Adw.ApplicationWindow):
             wobbly_uuid, r.get_active(), "Janelas Gelatina"
         ))
         effects_group.add(wobbly_row)
+
+        return scroll
+
+    def _build_windows_bar_page(self):
+        scroll = Gtk.ScrolledWindow()
+        clamp = Adw.Clamp(maximum_size=680, margin_top=22, margin_bottom=24, margin_start=18, margin_end=18)
+        scroll.set_child(clamp)
+
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        clamp.set_child(root)
+
+        def add_bool_row(group, title, schema, key, default=False):
+            raw = gget(schema, key)
+            cur = (raw == "true") if raw in ("true", "false") else default
+            row = Adw.SwitchRow(title=title)
+            row.set_active(cur)
+            row.connect("notify::active", lambda r, _p: gset(schema, key, "true" if r.get_active() else "false"))
+            group.add(row)
+            return row
+
+        # 1. Window Titlebars (from GNOME Tweaks)
+        tb_group = Adw.PreferencesGroup(title=T("win_bar_grp"))
+        root.append(tb_group)
+
+        wm = "org.gnome.desktop.wm.preferences"
+        cur_btn_layout = gget(wm, "button-layout") or "close,minimize,maximize:"
+        is_left = cur_btn_layout.endswith(":")
+        has_max = "maximize" in cur_btn_layout
+        has_min = "minimize" in cur_btn_layout
+
+        side_row = Adw.ActionRow(title=T("win_btn_side"))
+        side_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, valign=Gtk.Align.CENTER)
+        btn_left = Gtk.ToggleButton(label="Esquerda (macOS)", active=is_left)
+        btn_right = Gtk.ToggleButton(label="Direita (Windows)", group=btn_left, active=not is_left)
+        side_box.append(btn_left)
+        side_box.append(btn_right)
+        side_row.add_suffix(side_box)
+        tb_group.add(side_row)
+
+        max_row = Adw.SwitchRow(title=T("win_btn_max"))
+        max_row.set_active(has_max)
+        tb_group.add(max_row)
+
+        min_row = Adw.SwitchRow(title=T("win_btn_min"))
+        min_row.set_active(has_min)
+        tb_group.add(min_row)
+
+        def update_btn_layout(*_args):
+            if btn_left.get_active():
+                parts = ["close"]
+                if min_row.get_active():
+                    parts.append("minimize")
+                if max_row.get_active():
+                    parts.append("maximize")
+                gset(wm, "button-layout", ",".join(parts) + ":")
+            else:
+                parts = []
+                if min_row.get_active():
+                    parts.append("minimize")
+                if max_row.get_active():
+                    parts.append("maximize")
+                parts.append("close")
+                gset(wm, "button-layout", ":" + ",".join(parts))
+
+        btn_left.connect("toggled", update_btn_layout)
+        max_row.connect("notify::active", update_btn_layout)
+        min_row.connect("notify::active", update_btn_layout)
+
+        # 2. Window Behavior
+        behav_group = Adw.PreferencesGroup(title=T("win_behav_grp"))
+        root.append(behav_group)
+        add_bool_row(behav_group, T("win_center"), "org.gnome.mutter", "center-new-windows", True)
+        add_bool_row(behav_group, T("win_modal"), "org.gnome.mutter", "attach-modal-dialogs", True)
+
+        dbl_opts = [("toggle-maximize", "Maximizar"), ("minimize", "Minimizar"), ("none", "Nenhuma")]
+        cur_dbl = gget(wm, "action-double-click-titlebar") or "toggle-maximize"
+        dbl_row = Adw.ComboRow(title=T("win_dblclick"))
+        dbl_row.set_model(Gtk.StringList.new([lbl for _, lbl in dbl_opts]))
+        for i, (k, _) in enumerate(dbl_opts):
+            if k == cur_dbl:
+                dbl_row.set_selected(i)
+                break
+        dbl_row.connect("notify::selected", lambda r, _p: gset(
+            wm, "action-double-click-titlebar", dbl_opts[r.get_selected()][0]
+        ))
+        behav_group.add(dbl_row)
+
+        foc_opts = [("click", "Clique para focar"), ("sloppy", "Focar ao passar o mouse"), ("mouse", "Foco estrito no mouse")]
+        cur_foc = gget(wm, "focus-mode") or "click"
+        foc_row = Adw.ComboRow(title=T("win_focus"))
+        foc_row.set_model(Gtk.StringList.new([lbl for _, lbl in foc_opts]))
+        for i, (k, _) in enumerate(foc_opts):
+            if k == cur_foc:
+                foc_row.set_selected(i)
+                break
+        foc_row.connect("notify::selected", lambda r, _p: gset(
+            wm, "focus-mode", foc_opts[r.get_selected()][0]
+        ))
+        behav_group.add(foc_row)
+
+        # 3. Top Bar & Clock
+        topbar_group = Adw.PreferencesGroup(title=T("topbar_grp"))
+        root.append(topbar_group)
+        iface = "org.gnome.desktop.interface"
+        add_bool_row(topbar_group, T("tb_battery"), iface, "show-battery-percentage", True)
+        add_bool_row(topbar_group, T("tb_weekday"), iface, "clock-show-weekday", False)
+        add_bool_row(topbar_group, T("tb_date"), iface, "clock-show-date", True)
+        add_bool_row(topbar_group, T("tb_seconds"), iface, "clock-show-seconds", False)
+        add_bool_row(topbar_group, T("tb_weeknum"), "org.gnome.desktop.calendar", "show-weekdate", False)
+
+        # 4. Mouse & Touchpad
+        mouse_group = Adw.PreferencesGroup(title=T("mouse_grp"))
+        root.append(mouse_group)
+        add_bool_row(mouse_group, T("touchpad_dwt"), "org.gnome.desktop.peripherals.touchpad", "disable-while-typing", True)
+        add_bool_row(mouse_group, T("middle_paste"), iface, "gtk-enable-primary-paste", True)
 
         return scroll
 

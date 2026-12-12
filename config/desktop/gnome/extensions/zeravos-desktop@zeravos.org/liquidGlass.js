@@ -23,6 +23,7 @@ uniform float u_radius;
 uniform float u_bezel;
 uniform float u_dark;
 uniform float u_refract;
+uniform float u_transparency;
 
 void main() {
     vec2 uv = cogl_tex_coord_in[0].st;
@@ -54,17 +55,17 @@ void main() {
 
     // Convex optical bezel profile (0 in crystal center, 1 at outer curved edge)
     float distFromEdge = max(-d, 0.0);
-    float bezelW = min(u_bezel, min(halfSize.x, halfSize.y) * 0.48);
+    float bezelW = min(u_bezel, min(halfSize.x, halfSize.y) * 0.45);
     float t = clamp(1.0 - distFromEdge / max(bezelW, 1.0), 0.0, 1.0);
-    float slope = pow(t, 1.9);
+    float slope = pow(t, 2.0);
 
-    // Optical refraction: gentle lens magnification + pronounced convex edge bending
-    vec2 magUV = (uv - 0.5) * 0.980 + 0.5;
-    vec2 refractPx = -grad * (slope * bezelW * 0.85 * u_refract);
+    // Optical refraction: gentle lens magnification + convex edge bending
+    vec2 magUV = (uv - 0.5) * 0.984 + 0.5;
+    vec2 refractPx = -grad * (slope * bezelW * 0.78 * u_refract);
     vec2 baseUV = magUV + refractPx / size;
 
-    // Prismatic chromatic dispersion along curved glass rim
-    vec2 dispUV = (-grad * slope * 3.4 * u_refract) / size;
+    // Subtle prismatic chromatic dispersion along curved glass rim
+    vec2 dispUV = (-grad * slope * 2.6 * u_refract) / size;
     vec2 uvR = clamp(baseUV + dispUV, 0.002, 0.998);
     vec2 uvG = clamp(baseUV, 0.002, 0.998);
     vec2 uvB = clamp(baseUV - dispUV, 0.002, 0.998);
@@ -84,42 +85,42 @@ void main() {
         texture2D(tex, clamp(baseUV + vec2(-off.x, -off.y), 0.002, 0.998)).rgb
     ) * 0.25;
 
-    vec3 col = mix(sharpCol, softCol, 0.20);
+    vec3 col = mix(sharpCol, softCol, 0.22);
 
     // Vibrancy / color saturation lift through optical glass
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(luma), col, 1.32);
+    col = mix(vec3(luma), col, 1.24);
 
-    // Adaptive crystal tint (very light veil so background remains vivid & refracted)
-    vec3 tintColor = mix(vec3(0.97, 0.99, 1.00), vec3(0.06, 0.08, 0.13), u_dark);
-    float tintAlpha = mix(0.24, 0.22, u_dark);
+    // User-configurable transparency controls adaptive crystal tint density
+    vec3 tintColor = mix(vec3(0.96, 0.98, 1.00), vec3(0.06, 0.08, 0.12), u_dark);
+    float transp = clamp(u_transparency, 0.10, 0.95);
+    float tintAlpha = clamp(1.0 - transp * 0.86, 0.08, 0.88);
     col = mix(col, tintColor, tintAlpha);
 
-    // Directional specular rim highlights (top-left key + bottom-right bounce)
+    // Refined specular rim highlights (subtle, never glaring white on corners)
     vec2 light1 = normalize(vec2(-0.62, -0.78));
     vec2 light2 = normalize(vec2( 0.58,  0.81));
-    float spec1 = pow(max(dot(grad, light1), 0.0), 1.6);
-    float spec2 = pow(max(dot(grad, light2), 0.0), 2.4);
+    float spec1 = pow(max(dot(grad, light1), 0.0), 2.0);
+    float spec2 = pow(max(dot(grad, light2), 0.0), 2.8);
 
-    // Crisp luminous outer glass rim + broader curved bezel Fresnel sheen
-    float thinRim = 1.0 - smoothstep(0.0, 2.3, distFromEdge);
-    float broadSheen = pow(t, 2.5);
-    float topGloss = pow(1.0 - uv.y, 2.6) * mix(0.14, 0.08, u_dark);
+    float thinRim = 1.0 - smoothstep(0.0, 1.45, distFromEdge);
+    float broadSheen = pow(t, 3.0);
+    float topGloss = pow(1.0 - uv.y, 3.0) * mix(0.07, 0.035, u_dark);
 
-    // Subtle inner refraction caustic/depth shadow just inside the curved rim
-    float innerBand = smoothstep(1.0, 4.5, distFromEdge) * (1.0 - smoothstep(4.5, 13.0, distFromEdge));
-    float innerShadow = innerBand * mix(0.05, 0.12, u_dark);
+    // Subtle inner depth shadow just inside the curved rim
+    float innerBand = smoothstep(0.8, 4.0, distFromEdge) * (1.0 - smoothstep(4.0, 11.0, distFromEdge));
+    float innerShadow = innerBand * mix(0.04, 0.10, u_dark);
 
-    vec3 specTint = mix(vec3(1.0, 1.0, 1.0), vec3(0.86, 0.94, 1.0), u_dark);
-    float rimIntensity = thinRim * (0.42 + 0.68 * spec1 + 0.36 * spec2)
-                       + broadSheen * (0.20 * spec1 + 0.11 * spec2);
+    vec3 specTint = mix(vec3(1.0, 1.0, 1.0), vec3(0.82, 0.90, 1.0), u_dark);
+    float rimIntensity = thinRim * (0.16 + 0.30 * spec1 + 0.16 * spec2)
+                       + broadSheen * (0.08 * spec1 + 0.04 * spec2);
 
-    col += specTint * rimIntensity * mix(0.95, 0.85, u_dark);
+    col += specTint * rimIntensity * mix(0.65, 0.50, u_dark);
     col += vec3(1.0) * topGloss;
     col -= vec3(innerShadow);
 
     // Delicate outer hairline in light mode for crisp definition on white surfaces
-    float outerHairline = (1.0 - smoothstep(0.0, 1.1, distFromEdge)) * (1.0 - u_dark) * 0.11;
+    float outerHairline = (1.0 - smoothstep(0.0, 1.0, distFromEdge)) * (1.0 - u_dark) * 0.09;
     col -= vec3(outerHairline);
 
     col = clamp(col, 0.0, 1.0);
@@ -133,7 +134,7 @@ export const LiquidGlassEffect = GObject.registerClass(
             super._init({shader_type: Clutter.ShaderType.FRAGMENT_SHADER});
             this._vals = {};
             this.set_shader_source(LIQUID_GLASS_GLSL);
-            this.updateParams(200, 64, 18, 20, true, 1.0);
+            this.updateParams(200, 64, 18, 20, true, 1.0, 0.72);
         }
 
         _setFloat(name, val) {
@@ -149,13 +150,14 @@ export const LiquidGlassEffect = GObject.registerClass(
             }
         }
 
-        updateParams(width, height, radius, bezel, isDark, refract = 1.0) {
+        updateParams(width, height, radius, bezel, isDark, refract = 1.0, transparency = 0.72) {
             this._setFloat('u_width', Math.max(2, width));
             this._setFloat('u_height', Math.max(2, height));
             this._setFloat('u_radius', Math.max(2, radius));
             this._setFloat('u_bezel', Math.max(4, bezel));
             this._setFloat('u_dark', isDark ? 1.0 : 0.0);
             this._setFloat('u_refract', refract);
+            this._setFloat('u_transparency', Math.max(0.10, Math.min(0.95, transparency)));
         }
 
         vfunc_paint_target(paintNode, paintContext) {
@@ -175,6 +177,7 @@ export class LiquidGlassManager {
         this._ext = extension;
         this._enabled = false;
         this._isDark = true;
+        this._transparency = 0.72;
         this._layers = new Map(); // hostActor -> layer record
         this._patchedMenus = new Set();
         this._origMenuOpen = null;
@@ -185,6 +188,14 @@ export class LiquidGlassManager {
 
     get enabled() {
         return this._enabled;
+    }
+
+    setTransparency(val) {
+        const clamped = Math.max(0.10, Math.min(0.95, Number(val) || 0.72));
+        this._transparency = clamped;
+        for (const rec of this._layers.values()) {
+            rec.dirty = true;
+        }
     }
 
     setDarkMode(isDark) {
@@ -472,10 +483,10 @@ export class LiquidGlassManager {
             menu.box?.has_style_class_name?.('datemenu-popover') ||
             menu.actor.bin?.has_style_class_name?.('datemenu-popover');
 
-        const defaultRadius = isQuickSettings ? 28 : (isDateMenu ? 22 : 16);
-        const bezel = isQuickSettings ? 28 : (isDateMenu ? 24 : 18);
-        const padX = isQuickSettings ? 6 : (isDateMenu ? 10 : 10);
-        const padY = isQuickSettings ? 6 : (isDateMenu ? 8 : 8);
+        const defaultRadius = isQuickSettings ? 22 : (isDateMenu ? 20 : 14);
+        const bezel = isQuickSettings ? 20 : (isDateMenu ? 18 : 14);
+        const padX = isQuickSettings ? 12 : (isDateMenu ? 10 : 10);
+        const padY = isQuickSettings ? 12 : (isDateMenu ? 8 : 8);
 
         this.attach(host, {
             parent: actorParent,
@@ -485,7 +496,7 @@ export class LiquidGlassManager {
             styledActors,
             radius: defaultRadius,
             bezel,
-            refract: 1.0,
+            refract: 0.92,
             padX,
             padY,
         });
@@ -546,6 +557,13 @@ export class LiquidGlassManager {
             return;
 
         try {
+            // Hide Dock Liquid Glass in App Grid / Overview so desktop wallpaper doesn't bleed through
+            if (rec.isDock && Main.overview.visible) {
+                if (container.visible)
+                    container.hide();
+                return;
+            }
+
             const mapped = host.mapped && host.visible && (!opacitySource || opacitySource.visible);
             const op = opacitySource ? opacitySource.get_paint_opacity() : host.get_paint_opacity();
 
@@ -627,7 +645,7 @@ export class LiquidGlassManager {
                 }
             }
 
-            effect.updateParams(gw, gh, radius, rec.bezel, this._isDark, rec.refract);
+            effect.updateParams(gw, gh, radius, rec.bezel, this._isDark, rec.refract, this._transparency);
             rec.dirty = false;
         } catch (_e) {
             this.detach(host);
