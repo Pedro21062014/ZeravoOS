@@ -871,6 +871,11 @@ cp "$REPO_DIR/assets/logo/zeravos-logo.png" "$CHROOT/etc/calamares/branding/zera
 cp "$REPO_DIR/assets/wallpapers/zeravos-cupertino.jpg" "$CHROOT/etc/calamares/branding/zeravos/zeravos-cupertino.jpg"
 cp "$REPO_DIR/assets/wallpapers/zeravos-brand.jpg" "$CHROOT/etc/calamares/branding/zeravos/zeravos-brand.jpg"
 cp "$REPO_DIR/config/calamares/modules/"*.conf "$CHROOT/etc/calamares/modules/"
+cp "$REPO_DIR/config/calamares/zeravos-calamares.sh" "$CHROOT/usr/local/bin/zeravos-calamares"
+chmod +x "$CHROOT/usr/local/bin/zeravos-calamares"
+if [ -f "$CHROOT/usr/share/applications/calamares.desktop" ]; then
+    sed -i 's|^Exec=.*|Exec=/usr/local/bin/zeravos-calamares|' "$CHROOT/usr/share/applications/calamares.desktop"
+fi
 
 # OS Branding (ZeravoOS everywhere: Settings About, neofetch, tty, lsb_release)
 cat > "$CHROOT/etc/lsb-release" << 'LSB_EOF'

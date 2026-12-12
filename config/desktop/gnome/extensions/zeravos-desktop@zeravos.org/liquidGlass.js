@@ -334,6 +334,8 @@ export class LiquidGlassManager {
             isDock: !!opts.isDock,
             padX: opts.padX ?? 0,
             padY: opts.padY ?? 0,
+            subtractMargins: !!opts.subtractMargins,
+            lastKey: '',
             dirty: true,
         };
 
@@ -390,16 +392,19 @@ export class LiquidGlassManager {
                 return;
             for (const dock of docks) {
                 const bg = dock?._background;
-                if (!bg || this._layers.has(bg))
+                const dockParent = dock?.get_parent?.();
+                if (!bg || !dockParent || this._layers.has(bg))
                     continue;
+                // Place glass as sibling below dock in dockParent so resizing glass never triggers dock relayout flicker
                 this.attach(bg, {
-                    parent: dock,
-                    belowActor: bg,
+                    parent: dockParent,
+                    belowActor: dock,
                     opacitySource: bg,
                     bezel: 20,
-                    refract: 1.05,
+                    refract: 1.0,
                     isDock: true,
                     transparentHost: false,
+                    subtractMargins: false,
                 });
             }
         } catch (_e) {}
@@ -486,7 +491,7 @@ export class LiquidGlassManager {
         const defaultRadius = isQuickSettings ? 22 : (isDateMenu ? 20 : 14);
         const bezel = isQuickSettings ? 20 : (isDateMenu ? 18 : 14);
         const padX = isQuickSettings ? 12 : (isDateMenu ? 10 : 10);
-        const padY = isQuickSettings ? 12 : (isDateMenu ? 8 : 8);
+        const padY = isQuickSettings ? 12 : (isDateMenu ? 10 : 10);
 
         this.attach(host, {
             parent: actorParent,
@@ -499,6 +504,8 @@ export class LiquidGlassManager {
             refract: 0.92,
             padX,
             padY,
+            // Only subtract outer CSS margins if host is BoxPointer.bin; menu.box never carries the 17px bottom margin
+            subtractMargins: host === menu.actor.bin,
         });
     }
 
@@ -537,8 +544,14 @@ export class LiquidGlassManager {
                     winLayer.add_child(wc);
                     winClones.set(wa, wc);
                 }
-                wc.set_position(Math.round(wx - gx), Math.round(wy - gy));
-                wc.set_size(Math.round(ww), Math.round(wh));
+                const rx = Math.round(wx - gx);
+                const ry = Math.round(wy - gy);
+                const rw = Math.round(ww);
+                const rh = Math.round(wh);
+                if (wc.x !== rx || wc.y !== ry)
+                    wc.set_position(rx, ry);
+                if (wc.width !== rw || wc.height !== rh)
+                    wc.set_size(rw, rh);
             }
         }
 
@@ -580,18 +593,19 @@ export class LiquidGlassManager {
             let [gx, gy] = host.get_transformed_position();
             let [gw, gh] = host.get_transformed_size();
 
-            // Subtract CSS margins from allocation so glass matches the exact painted border-box
-            try {
-                const node = host.get_theme_node();
-                const mTop = node.get_margin(St.Side.TOP) || 0;
-                const mRight = node.get_margin(St.Side.RIGHT) || 0;
-                const mBottom = node.get_margin(St.Side.BOTTOM) || 0;
-                const mLeft = node.get_margin(St.Side.LEFT) || 0;
-                gx += mLeft;
-                gy += mTop;
-                gw -= (mLeft + mRight);
-                gh -= (mTop + mBottom);
-            } catch (_e) {}
+            if (rec.subtractMargins) {
+                try {
+                    const node = host.get_theme_node();
+                    const mTop = node.get_margin(St.Side.TOP) || 0;
+                    const mRight = node.get_margin(St.Side.RIGHT) || 0;
+                    const mBottom = node.get_margin(St.Side.BOTTOM) || 0;
+                    const mLeft = node.get_margin(St.Side.LEFT) || 0;
+                    gx += mLeft;
+                    gy += mTop;
+                    gw -= (mLeft + mRight);
+                    gh -= (mTop + mBottom);
+                } catch (_e) {}
+            }
 
             if (rec.padX) {
                 gx -= rec.padX;
@@ -622,16 +636,26 @@ export class LiquidGlassManager {
                 }
             }
 
-            container.set_position(Math.round(lx), Math.round(ly));
-            container.set_size(Math.round(gw), Math.round(gh));
-            container.opacity = op;
+            const rlx = Math.round(lx);
+            const rly = Math.round(ly);
+            const rgw = Math.round(gw);
+            const rgh = Math.round(gh);
+            const rgx = Math.round(gx);
+            const rgy = Math.round(gy);
+            const key = `${rlx},${rly},${rgw},${rgh},${rgx},${rgy}`;
 
-            // Offset wallpaper clone so the exact background region aligns 1:1 with the glass
-            bgClone.set_position(-Math.round(gx), -Math.round(gy));
-            bgClone.set_size(global.stage.width, global.stage.height);
+            if (rec.lastKey !== key) {
+                rec.lastKey = key;
+                container.set_position(rlx, rly);
+                container.set_size(rgw, rgh);
+                bgClone.set_position(-rgx, -rgy);
+                bgClone.set_size(global.stage.width, global.stage.height);
+            }
+            if (container.opacity !== op)
+                container.opacity = op;
 
             // Sync intersecting application windows behind the glass
-            this._syncWindowClones(rec, gx, gy, gw, gh);
+            this._syncWindowClones(rec, rgx, rgy, rgw, rgh);
 
             // Determine border radius from theme node or fallback
             let radius = rec.radius;
@@ -639,13 +663,13 @@ export class LiquidGlassManager {
                 try {
                     const node = host.get_theme_node();
                     const r = node.get_border_radius(St.Corner.TOPLEFT);
-                    radius = (r && r > 1) ? r : (rec.isDock ? Math.min(22, gh * 0.34) : 16);
+                    radius = (r && r > 1) ? r : (rec.isDock ? Math.min(22, rgh * 0.34) : 16);
                 } catch (_e) {
-                    radius = rec.isDock ? Math.min(22, gh * 0.34) : 16;
+                    radius = rec.isDock ? Math.min(22, rgh * 0.34) : 16;
                 }
             }
 
-            effect.updateParams(gw, gh, radius, rec.bezel, this._isDark, rec.refract, this._transparency);
+            effect.updateParams(rgw, rgh, radius, rec.bezel, this._isDark, rec.refract, this._transparency);
             rec.dirty = false;
         } catch (_e) {
             this.detach(host);

@@ -48,9 +48,25 @@
     color: #111827 !important;
 }
 
+.zeravos-liquid-glass-surface .popup-menu-item {
+    color: #f3f4f6 !important;
+    border-radius: 9px;
+}
+
+.zeravos-liquid-glass-light .popup-menu-item {
+    color: #111827 !important;
+}
+
 .zeravos-liquid-glass-surface .popup-menu-item:hover,
-.zeravos-liquid-glass-surface .popup-menu-item:active {
-    background-color: rgba(255, 255, 255, 0.16) !important;
+.zeravos-liquid-glass-surface .popup-menu-item:selected,
+.zeravos-liquid-glass-surface .popup-menu-item.selected,
+.zeravos-liquid-glass-surface .popup-menu-item:active,
+.zeravos-liquid-glass-light .popup-menu-item:hover,
+.zeravos-liquid-glass-light .popup-menu-item:selected,
+.zeravos-liquid-glass-light .popup-menu-item.selected,
+.zeravos-liquid-glass-light .popup-menu-item:active {
+    background-color: rgba(10, 132, 255, 0.88) !important;
+    color: #ffffff !important;
     border-radius: 9px;
 }
 
