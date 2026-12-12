@@ -134,8 +134,13 @@ apt-get install -y --no-install-recommends \
     python3-gi \
     gir1.2-gtk-4.0 \
     gir1.2-adw-1 \
-    pulseaudio \
+    pipewire-audio \
+    pipewire-pulse \
+    pipewire-alsa \
+    wireplumber \
+    libspa-0.2-bluetooth \
     bluez \
+    bluez-obexd \
     power-profiles-daemon \
     brightnessctl \
     gnome-keyring \
@@ -159,8 +164,8 @@ apt-get install -y --no-install-recommends \
     adwaita-icon-theme \
     papirus-icon-theme
 
-# Remove XFCE/LightDM/Plank/ubuntu-dock if upgrading an existing chroot (dash2dock-lite handles all layouts)
-apt-get purge -y lightdm lightdm-gtk-greeter plank xfce4 xfce4-panel xfdesktop4 xfwm4 gnome-shell-extension-ubuntu-dock 2>/dev/null || true
+# Remove XFCE/LightDM/Plank/ubuntu-dock/legacy pulseaudio if upgrading an existing chroot
+apt-get purge -y lightdm lightdm-gtk-greeter plank xfce4 xfce4-panel xfdesktop4 xfwm4 gnome-shell-extension-ubuntu-dock pulseaudio 2>/dev/null || true
 
 # Apps + Calamares Installer
 apt-get install -y --no-install-recommends \
@@ -222,9 +227,25 @@ cat > /etc/systemd/system.conf.d/90-zeravos-fast-shutdown.conf << 'SD_FAST_EOF'
 DefaultTimeoutStopSec=5s
 SD_FAST_EOF
 
-# Enable services
+# Bluetooth stability: prevent random disconnects (disable btusb USB autosuspend + BlueZ reconnect policy)
+mkdir -p /etc/modprobe.d /etc/bluetooth
+cat > /etc/modprobe.d/zeravos-bluetooth.conf << 'BT_MOD_EOF'
+options btusb enable_autosuspend=n
+BT_MOD_EOF
+
+if [ -f /etc/bluetooth/main.conf ]; then
+    sed -i 's/^#\?AutoEnable=.*/AutoEnable=true/' /etc/bluetooth/main.conf
+    sed -i 's/^#\?FastConnectable=.*/FastConnectable=true/' /etc/bluetooth/main.conf
+    sed -i 's/^#\?ControllerMode\s*=.*/ControllerMode = dual/' /etc/bluetooth/main.conf
+    sed -i 's/^#\?JustWorksRepairing\s*=.*/JustWorksRepairing = always/' /etc/bluetooth/main.conf
+    sed -i 's/^#\?ReconnectAttempts=.*/ReconnectAttempts=7/' /etc/bluetooth/main.conf
+    sed -i 's/^#\?ReconnectIntervals=.*/ReconnectIntervals=1, 2, 4, 8, 16, 32, 64/' /etc/bluetooth/main.conf
+fi
+
+# Enable services (system + PipeWire/WirePlumber user audio/Bluetooth stack)
 systemctl enable NetworkManager systemd-resolved
 systemctl enable bluetooth power-profiles-daemon 2>/dev/null || true
+systemctl --global enable pipewire.socket pipewire-pulse.socket wireplumber.service 2>/dev/null || true
 ln -sf /lib/systemd/system/gdm.service /etc/systemd/system/display-manager.service
 echo "/usr/sbin/gdm3" > /etc/X11/default-display-manager
 systemctl set-default graphical.target
