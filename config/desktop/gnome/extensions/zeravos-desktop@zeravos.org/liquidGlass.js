@@ -24,6 +24,7 @@ uniform float u_bezel;
 uniform float u_dark;
 uniform float u_refract;
 uniform float u_transparency;
+uniform float u_tint_boost;
 
 void main() {
     vec2 uv = cogl_tex_coord_in[0].st;
@@ -77,7 +78,7 @@ void main() {
     );
 
     // Minimal 4-tap optical micro-softening (crystal-clear Liquid Glass, NOT heavy blur)
-    vec2 off = vec2(1.25) / size;
+    vec2 off = vec2(1.35) / size;
     vec3 softCol = (
         texture2D(tex, clamp(baseUV + vec2( off.x,  off.y), 0.002, 0.998)).rgb +
         texture2D(tex, clamp(baseUV + vec2(-off.x,  off.y), 0.002, 0.998)).rgb +
@@ -85,16 +86,17 @@ void main() {
         texture2D(tex, clamp(baseUV + vec2(-off.x, -off.y), 0.002, 0.998)).rgb
     ) * 0.25;
 
-    vec3 col = mix(sharpCol, softCol, 0.22);
+    vec3 col = mix(sharpCol, softCol, 0.26);
 
     // Vibrancy / color saturation lift through optical glass
     float luma = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(luma), col, 1.24);
+    col = mix(vec3(luma), col, 1.20);
 
-    // User-configurable transparency controls adaptive crystal tint density
-    vec3 tintColor = mix(vec3(0.96, 0.98, 1.00), vec3(0.06, 0.08, 0.12), u_dark);
+    // User-configurable transparency + readability boost for text-heavy menus (Notifications/Calendar)
+    vec3 tintColor = mix(vec3(0.95, 0.97, 0.99), vec3(0.06, 0.08, 0.13), u_dark);
     float transp = clamp(u_transparency, 0.10, 0.95);
-    float tintAlpha = clamp(1.0 - transp * 0.86, 0.08, 0.88);
+    float baseAlpha = clamp(1.0 - transp * 0.80, 0.16, 0.90);
+    float tintAlpha = clamp(baseAlpha + u_tint_boost, 0.18, 0.92);
     col = mix(col, tintColor, tintAlpha);
 
     // Refined specular rim highlights (subtle, never glaring white on corners)
@@ -134,7 +136,7 @@ export const LiquidGlassEffect = GObject.registerClass(
             super._init({shader_type: Clutter.ShaderType.FRAGMENT_SHADER});
             this._vals = {};
             this.set_shader_source(LIQUID_GLASS_GLSL);
-            this.updateParams(200, 64, 18, 20, true, 1.0, 0.72);
+            this.updateParams(200, 64, 18, 20, true, 1.0, 0.55, 0.0);
         }
 
         _setFloat(name, val) {
@@ -150,7 +152,7 @@ export const LiquidGlassEffect = GObject.registerClass(
             }
         }
 
-        updateParams(width, height, radius, bezel, isDark, refract = 1.0, transparency = 0.72) {
+        updateParams(width, height, radius, bezel, isDark, refract = 1.0, transparency = 0.55, tintBoost = 0.0) {
             this._setFloat('u_width', Math.max(2, width));
             this._setFloat('u_height', Math.max(2, height));
             this._setFloat('u_radius', Math.max(2, radius));
@@ -158,6 +160,7 @@ export const LiquidGlassEffect = GObject.registerClass(
             this._setFloat('u_dark', isDark ? 1.0 : 0.0);
             this._setFloat('u_refract', refract);
             this._setFloat('u_transparency', Math.max(0.10, Math.min(0.95, transparency)));
+            this._setFloat('u_tint_boost', Math.max(0.0, Math.min(0.55, tintBoost)));
         }
 
         vfunc_paint_target(paintNode, paintContext) {
@@ -177,7 +180,7 @@ export class LiquidGlassManager {
         this._ext = extension;
         this._enabled = false;
         this._isDark = true;
-        this._transparency = 0.72;
+        this._transparency = 0.55;
         this._layers = new Map(); // hostActor -> layer record
         this._patchedMenus = new Set();
         this._origMenuOpen = null;
@@ -334,8 +337,14 @@ export class LiquidGlassManager {
             isDock: !!opts.isDock,
             padX: opts.padX ?? 0,
             padY: opts.padY ?? 0,
+            tintBoost: opts.tintBoost ?? 0.0,
             subtractMargins: !!opts.subtractMargins,
             lastKey: '',
+            lastW: 0,
+            lastH: 0,
+            lastX: 0,
+            lastY: 0,
+            lastWinSyncUs: 0,
             dirty: true,
         };
 
@@ -402,6 +411,7 @@ export class LiquidGlassManager {
                     opacitySource: bg,
                     bezel: 20,
                     refract: 1.0,
+                    tintBoost: 0.0,
                     isDock: true,
                     transparentHost: false,
                     subtractMargins: false,
@@ -492,6 +502,8 @@ export class LiquidGlassManager {
         const bezel = isQuickSettings ? 20 : (isDateMenu ? 18 : 14);
         const padX = isQuickSettings ? 12 : (isDateMenu ? 10 : 10);
         const padY = isQuickSettings ? 12 : (isDateMenu ? 10 : 10);
+        // Stronger readability veil on text-heavy Notifications/Calendar and menus
+        const tintBoost = isDateMenu ? 0.34 : (isQuickSettings ? 0.22 : 0.24);
 
         this.attach(host, {
             parent: actorParent,
@@ -504,6 +516,7 @@ export class LiquidGlassManager {
             refract: 0.92,
             padX,
             padY,
+            tintBoost,
             // Only subtract outer CSS margins if host is BoxPointer.bin; menu.box never carries the 17px bottom margin
             subtractMargins: host === menu.actor.bin,
         });
@@ -517,7 +530,12 @@ export class LiquidGlassManager {
         }
     }
 
-    _syncWindowClones(rec, gx, gy, gw, gh) {
+    _syncWindowClones(rec, gx, gy, gw, gh, force = false) {
+        const nowUs = GLib.get_monotonic_time();
+        if (!force && (nowUs - rec.lastWinSyncUs) < 120000)
+            return;
+        rec.lastWinSyncUs = nowUs;
+
         const {winLayer, winClones} = rec;
         const activeActors = new Set();
 
@@ -583,6 +601,9 @@ export class LiquidGlassManager {
             if (!mapped || op <= 1) {
                 if (container.visible)
                     container.hide();
+                rec.lastKey = '';
+                rec.lastW = 0;
+                rec.lastH = 0;
                 return;
             }
 
@@ -642,10 +663,21 @@ export class LiquidGlassManager {
             const rgh = Math.round(gh);
             const rgx = Math.round(gx);
             const rgy = Math.round(gy);
-            const key = `${rlx},${rly},${rgw},${rgh},${rgx},${rgy}`;
 
-            if (rec.lastKey !== key) {
-                rec.lastKey = key;
+            // Anti-flicker hysteresis: ignore 1-2px hover micro-jitter on open menus & dock so offscreen FBO is never reallocated mid-hover
+            const jitterThresh = rec.isDock ? 2 : 3;
+            const geomChanged =
+                rec.lastW === 0 ||
+                Math.abs(rlx - rec.lastX) >= jitterThresh ||
+                Math.abs(rly - rec.lastY) >= jitterThresh ||
+                Math.abs(rgw - rec.lastW) >= jitterThresh ||
+                Math.abs(rgh - rec.lastH) >= jitterThresh;
+
+            if (geomChanged) {
+                rec.lastX = rlx;
+                rec.lastY = rly;
+                rec.lastW = rgw;
+                rec.lastH = rgh;
                 container.set_position(rlx, rly);
                 container.set_size(rgw, rgh);
                 bgClone.set_position(-rgx, -rgy);
@@ -654,8 +686,8 @@ export class LiquidGlassManager {
             if (container.opacity !== op)
                 container.opacity = op;
 
-            // Sync intersecting application windows behind the glass
-            this._syncWindowClones(rec, rgx, rgy, rgw, rgh);
+            // Sync intersecting application windows behind the glass (throttled to avoid per-frame flicker)
+            this._syncWindowClones(rec, rec.lastX, rec.lastY, rec.lastW, rec.lastH, geomChanged);
 
             // Determine border radius from theme node or fallback
             let radius = rec.radius;
@@ -663,13 +695,13 @@ export class LiquidGlassManager {
                 try {
                     const node = host.get_theme_node();
                     const r = node.get_border_radius(St.Corner.TOPLEFT);
-                    radius = (r && r > 1) ? r : (rec.isDock ? Math.min(22, rgh * 0.34) : 16);
+                    radius = (r && r > 1) ? r : (rec.isDock ? Math.min(22, rec.lastH * 0.34) : 16);
                 } catch (_e) {
-                    radius = rec.isDock ? Math.min(22, rgh * 0.34) : 16;
+                    radius = rec.isDock ? Math.min(22, rec.lastH * 0.34) : 16;
                 }
             }
 
-            effect.updateParams(rgw, rgh, radius, rec.bezel, this._isDark, rec.refract, this._transparency);
+            effect.updateParams(rec.lastW, rec.lastH, radius, rec.bezel, this._isDark, rec.refract, this._transparency, rec.tintBoost);
             rec.dirty = false;
         } catch (_e) {
             this.detach(host);

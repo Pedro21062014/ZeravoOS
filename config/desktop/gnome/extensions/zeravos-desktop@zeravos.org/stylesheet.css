@@ -70,7 +70,7 @@
     border-radius: 9px;
 }
 
-/* Calendar inner elements stay transparent over Liquid Glass */
+/* Calendar & Notifications: transparent container with high-contrast readable text & cards */
 .zeravos-liquid-glass-surface .calendar,
 .zeravos-liquid-glass-surface .datemenu-today-button,
 .zeravos-liquid-glass-surface .message-list,
@@ -79,5 +79,47 @@
 .zeravos-liquid-glass-surface .weather-button,
 .zeravos-liquid-glass-surface .events-button {
     background-color: transparent !important;
-    border-color: rgba(255, 255, 255, 0.10) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #f9fafb !important;
+}
+
+.zeravos-liquid-glass-surface .datemenu-today-button .date-label,
+.zeravos-liquid-glass-surface .datemenu-today-button .day-label,
+.zeravos-liquid-glass-surface .calendar-month-label,
+.zeravos-liquid-glass-surface .calendar-day-heading,
+.zeravos-liquid-glass-surface .calendar-day,
+.zeravos-liquid-glass-surface .message-list-placeholder,
+.zeravos-liquid-glass-surface .message-title,
+.zeravos-liquid-glass-surface .message-body,
+.zeravos-liquid-glass-surface .message-list-controls {
+    color: #f9fafb !important;
+}
+
+.zeravos-liquid-glass-surface .message {
+    background-color: rgba(20, 24, 34, 0.58) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    border-radius: 12px !important;
+    color: #f9fafb !important;
+}
+
+.zeravos-liquid-glass-light .calendar,
+.zeravos-liquid-glass-light .datemenu-today-button,
+.zeravos-liquid-glass-light .message-list,
+.zeravos-liquid-glass-light .datemenu-today-button .date-label,
+.zeravos-liquid-glass-light .datemenu-today-button .day-label,
+.zeravos-liquid-glass-light .calendar-month-label,
+.zeravos-liquid-glass-light .calendar-day-heading,
+.zeravos-liquid-glass-light .calendar-day,
+.zeravos-liquid-glass-light .message-list-placeholder,
+.zeravos-liquid-glass-light .message-title,
+.zeravos-liquid-glass-light .message-body,
+.zeravos-liquid-glass-light .message-list-controls {
+    color: #111827 !important;
+}
+
+.zeravos-liquid-glass-light .message {
+    background-color: rgba(255, 255, 255, 0.68) !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border-radius: 12px !important;
+    color: #111827 !important;
 }

@@ -131,16 +131,25 @@ apt-get install -y --no-install-recommends \
     xdg-utils \
     dconf-cli \
     dbus-x11 \
+    dbus-user-session \
     python3-gi \
     gir1.2-gtk-4.0 \
     gir1.2-adw-1 \
+    alsa-base \
+    alsa-utils \
+    alsa-ucm-conf \
+    rtkit \
     pipewire-audio \
     pipewire-pulse \
     pipewire-alsa \
     wireplumber \
     libspa-0.2-bluetooth \
+    pulseaudio-utils \
+    gstreamer1.0-pipewire \
+    gstreamer1.0-alsa \
     bluez \
     bluez-obexd \
+    gnome-bluetooth-sendto \
     power-profiles-daemon \
     brightnessctl \
     gnome-keyring \
