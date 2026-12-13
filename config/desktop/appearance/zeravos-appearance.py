@@ -259,6 +259,43 @@ class AppearanceWindow(Adw.ApplicationWindow):
         mode_row.add_suffix(mode_box)
         mode_group.add(mode_row)
 
+        zd_schema = "org.gnome.shell.extensions.zeravos-desktop"
+        cur_menu_style = gget(zd_schema, "app-menu-style") or "overview"
+        menu_style_row = Adw.ActionRow(
+            title=T("app_menu_style"),
+            subtitle=T("app_menu_style_sub"),
+        )
+        menu_style_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, valign=Gtk.Align.CENTER)
+        self.btn_menu_zorin = Gtk.ToggleButton(label=T("app_menu_zorin"), active=(cur_menu_style == "zorin-menu"))
+        self.btn_menu_grid = Gtk.ToggleButton(
+            label=T("app_menu_grid"),
+            group=self.btn_menu_zorin,
+            active=(cur_menu_style != "zorin-menu"),
+        )
+        self._updating_menu_ui = False
+
+        def on_menu_style_toggled(_b):
+            if self._updating_menu_ui:
+                return
+            val = "zorin-menu" if self.btn_menu_zorin.get_active() else "overview"
+            gset(zd_schema, "app-menu-style", val)
+
+        self.btn_menu_zorin.connect("toggled", on_menu_style_toggled)
+        menu_style_box.append(self.btn_menu_zorin)
+        menu_style_box.append(self.btn_menu_grid)
+        menu_style_row.add_suffix(menu_style_box)
+        mode_group.add(menu_style_row)
+
+        self.menubar_row = Adw.SwitchRow(
+            title=T("macos_menubar"),
+            subtitle=T("macos_menubar_sub"),
+        )
+        self.menubar_row.set_active(gget(zd_schema, "macos-menubar") != "false")
+        self.menubar_row.connect("notify::active", lambda r, _p: (
+            None if self._updating_menu_ui else gset(zd_schema, "macos-menubar", "true" if r.get_active() else "false")
+        ))
+        mode_group.add(self.menubar_row)
+
         # Advanced Themes (unified from GNOME Tweaks)
         themes_group = Adw.PreferencesGroup(title=T("themes_adv_grp"))
         root.append(themes_group)
@@ -745,6 +782,7 @@ class AppearanceWindow(Adw.ApplicationWindow):
         subprocess.run(["gnome-extensions", "disable", "ubuntu-dock@ubuntu.com"], check=False)
         subprocess.run(["gnome-extensions", "enable", "dash2dock-lite@icedman.github.com"], check=False)
 
+        zd = "org.gnome.shell.extensions.zeravos-desktop"
         if layout == "macos":
             gset(d2d, "dock-location", "0")
             gset(d2d, "panel-mode", "false")
@@ -755,6 +793,8 @@ class AppearanceWindow(Adw.ApplicationWindow):
             gset(d2d, "animation-magnify", "0.45")
             gset(d2d, "animation-rise", "0.35")
             gset(wm, "button-layout", "close,minimize,maximize:")
+            gset(zd, "macos-menubar", "true")
+            gset(zd, "app-menu-style", "overview")
         elif layout == "windows":
             gset(d2d, "dock-location", "0")
             gset(d2d, "panel-mode", "true")
@@ -765,6 +805,8 @@ class AppearanceWindow(Adw.ApplicationWindow):
             gset(d2d, "animation-magnify", "0.0")
             gset(d2d, "animation-rise", "0.0")
             gset(wm, "button-layout", ":minimize,maximize,close")
+            gset(zd, "macos-menubar", "false")
+            gset(zd, "app-menu-style", "zorin-menu")
         elif layout == "ubuntu":
             gset(d2d, "dock-location", "1")
             gset(d2d, "panel-mode", "true")
@@ -775,6 +817,19 @@ class AppearanceWindow(Adw.ApplicationWindow):
             gset(d2d, "animation-magnify", "0.0")
             gset(d2d, "animation-rise", "0.0")
             gset(wm, "button-layout", ":minimize,maximize,close")
+            gset(zd, "macos-menubar", "false")
+            gset(zd, "app-menu-style", "overview")
+
+        if hasattr(self, "menubar_row") and hasattr(self, "btn_menu_zorin"):
+            self._updating_menu_ui = True
+            try:
+                self.menubar_row.set_active(layout == "macos")
+                if layout == "windows":
+                    self.btn_menu_zorin.set_active(True)
+                else:
+                    self.btn_menu_grid.set_active(True)
+            finally:
+                self._updating_menu_ui = False
 
         self._sync_dock_theme()
         if hasattr(self, "sync_shortcuts_row") and self.sync_shortcuts_row.get_active():

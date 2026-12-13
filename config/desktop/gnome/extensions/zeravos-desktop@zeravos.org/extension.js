@@ -17,6 +17,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as QuickSettings from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {LiquidGlassManager} from './liquidGlass.js';
+import {MacMenuBar} from './macMenuBar.js';
+import {ZorinStartMenu} from './startMenu.js';
 
 const D2D_UUID = 'dash2dock-lite@icedman.github.com';
 const UBD_UUID = 'ubuntu-dock@ubuntu.com';
@@ -44,7 +46,11 @@ export default class ZeravoDesktopExtension extends Extension {
         this._wmPrefs = this._trySettings('org.gnome.desktop.wm.preferences');
         this._ownSettings = this._loadOwnSettings();
         this._liquidGlass = new LiquidGlassManager(this);
+        this._macMenuBar = new MacMenuBar();
+        this._startMenu = new ZorinStartMenu(this);
         this._liquidGlassId = 0;
+        this._macMenuBarId = 0;
+        this._appMenuStyleId = 0;
 
         if (Main.layoutManager._startingUp) {
             this._realHasOverview = Main.sessionMode.hasOverview;
@@ -92,9 +98,17 @@ export default class ZeravoDesktopExtension extends Extension {
             this._liquidGlassTransparencyId = this._ownSettings.connect('changed::liquid-glass-transparency', () => {
                 this._syncLiquidGlass();
             });
+            this._macMenuBarId = this._ownSettings.connect('changed::macos-menubar', () => {
+                this._syncMacMenuBar();
+            });
+            this._appMenuStyleId = this._ownSettings.connect('changed::app-menu-style', () => {
+                this._syncStartMenu();
+            });
         }
         this._syncSystemTheme();
         this._syncLiquidGlass();
+        this._syncMacMenuBar();
+        this._syncStartMenu();
 
         // Keep window icon geometry updated for Magic Lamp minimize/unminimize
         this._d2dSettings = this._trySettings('org.gnome.shell.extensions.dash2dock-lite');
@@ -1048,6 +1062,34 @@ export default class ZeravoDesktopExtension extends Extension {
         }
     }
 
+    _syncMacMenuBar() {
+        if (!this._macMenuBar)
+            return;
+        let show = true;
+        try {
+            if (this._ownSettings)
+                show = this._ownSettings.get_boolean('macos-menubar');
+        } catch (_e) {}
+        if (show)
+            this._macMenuBar.enable();
+        else
+            this._macMenuBar.disable();
+    }
+
+    _syncStartMenu() {
+        if (!this._startMenu)
+            return;
+        let style = 'overview';
+        try {
+            if (this._ownSettings)
+                style = this._ownSettings.get_string('app-menu-style') || 'overview';
+        } catch (_e) {}
+        if (style === 'zorin-menu')
+            this._startMenu.enable();
+        else
+            this._startMenu.disable();
+    }
+
     _syncSystemTheme() {
         if (this._syncingTheme || !this._ifaceSettings)
             return;
@@ -1255,6 +1297,22 @@ export default class ZeravoDesktopExtension extends Extension {
         if (this._liquidGlassTransparencyId && this._ownSettings) {
             this._ownSettings.disconnect(this._liquidGlassTransparencyId);
             this._liquidGlassTransparencyId = 0;
+        }
+        if (this._macMenuBarId && this._ownSettings) {
+            this._ownSettings.disconnect(this._macMenuBarId);
+            this._macMenuBarId = 0;
+        }
+        if (this._appMenuStyleId && this._ownSettings) {
+            this._ownSettings.disconnect(this._appMenuStyleId);
+            this._appMenuStyleId = 0;
+        }
+        if (this._macMenuBar) {
+            try { this._macMenuBar.disable(); } catch (_e) {}
+            this._macMenuBar = null;
+        }
+        if (this._startMenu) {
+            try { this._startMenu.disable(); } catch (_e) {}
+            this._startMenu = null;
         }
         if (this._liquidGlass) {
             try { this._liquidGlass.disable(); } catch (_e) {}

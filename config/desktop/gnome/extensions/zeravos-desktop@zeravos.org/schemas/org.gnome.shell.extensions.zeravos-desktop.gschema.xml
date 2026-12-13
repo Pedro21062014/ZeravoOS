@@ -12,5 +12,15 @@
       <summary>Liquid Glass transparency level</summary>
       <description>Controls how transparent the Liquid Glass surface is (0.10 = more tinted/opaque, 0.95 = ultra-clear crystal).</description>
     </key>
+    <key name="macos-menubar" type="b">
+      <default>true</default>
+      <summary>Show macOS-style Global Menu Bar</summary>
+      <description>Shows File, Edit, View, Window, and Help menus in the top bar (enabled by default in macOS layout).</description>
+    </key>
+    <key name="app-menu-style" type="s">
+      <default>'overview'</default>
+      <summary>Application menu style</summary>
+      <description>Selects between 'overview' (full-screen app grid) and 'zorin-menu' (Windows/Zorin-style categorized Start Menu).</description>
+    </key>
   </schema>
 </schemalist>

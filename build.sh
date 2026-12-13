@@ -171,7 +171,8 @@ apt-get install -y --no-install-recommends \
     plymouth-themes \
     yaru-theme-icon \
     adwaita-icon-theme \
-    papirus-icon-theme
+    papirus-icon-theme \
+    librsvg2-common
 
 # Remove XFCE/LightDM/Plank/ubuntu-dock/legacy pulseaudio if upgrading an existing chroot
 apt-get purge -y lightdm lightdm-gtk-greeter plank xfce4 xfce4-panel xfdesktop4 xfwm4 gnome-shell-extension-ubuntu-dock pulseaudio 2>/dev/null || true
