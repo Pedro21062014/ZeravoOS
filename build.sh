@@ -895,15 +895,19 @@ chown -R zeravo:zeravo /home/zeravo
 USER_EOF
 
 # Calamares Installer Configuration & Branding
-mkdir -p "$CHROOT/etc/calamares/branding/zeravos" "$CHROOT/etc/calamares/modules"
+mkdir -p "$CHROOT/etc/calamares/branding/zeravos/browsers" "$CHROOT/etc/calamares/modules"
 cp "$REPO_DIR/config/calamares/settings.conf" "$CHROOT/etc/calamares/settings.conf"
-cp "$REPO_DIR/config/calamares/branding/zeravos/"* "$CHROOT/etc/calamares/branding/zeravos/"
+cp "$REPO_DIR/config/calamares/branding/zeravos/"*.desc "$CHROOT/etc/calamares/branding/zeravos/" 2>/dev/null || true
+cp "$REPO_DIR/config/calamares/branding/zeravos/"*.qml "$CHROOT/etc/calamares/branding/zeravos/" 2>/dev/null || true
+cp "$REPO_DIR/config/calamares/branding/zeravos/"*.qss "$CHROOT/etc/calamares/branding/zeravos/" 2>/dev/null || true
+cp "$REPO_DIR/config/calamares/branding/zeravos/browsers/"*.png "$CHROOT/etc/calamares/branding/zeravos/browsers/"
 cp "$REPO_DIR/assets/logo/zeravos-logo.png" "$CHROOT/etc/calamares/branding/zeravos/zeravos-logo.png"
 cp "$REPO_DIR/assets/wallpapers/zeravos-cupertino.jpg" "$CHROOT/etc/calamares/branding/zeravos/zeravos-cupertino.jpg"
 cp "$REPO_DIR/assets/wallpapers/zeravos-brand.jpg" "$CHROOT/etc/calamares/branding/zeravos/zeravos-brand.jpg"
 cp "$REPO_DIR/config/calamares/modules/"*.conf "$CHROOT/etc/calamares/modules/"
 cp "$REPO_DIR/config/calamares/zeravos-calamares.sh" "$CHROOT/usr/local/bin/zeravos-calamares"
-chmod +x "$CHROOT/usr/local/bin/zeravos-calamares"
+cp "$REPO_DIR/config/calamares/zeravos-install-browser.sh" "$CHROOT/usr/local/bin/zeravos-install-browser"
+chmod +x "$CHROOT/usr/local/bin/zeravos-calamares" "$CHROOT/usr/local/bin/zeravos-install-browser"
 if [ -f "$CHROOT/usr/share/applications/calamares.desktop" ]; then
     sed -i 's|^Exec=.*|Exec=/usr/local/bin/zeravos-calamares|' "$CHROOT/usr/share/applications/calamares.desktop"
 fi
