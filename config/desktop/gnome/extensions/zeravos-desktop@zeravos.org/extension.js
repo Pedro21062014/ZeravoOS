@@ -34,6 +34,8 @@ export default class ZeravoDesktopExtension extends Extension {
         this._hideTimer = 0;
         this._geomTimer = 0;
         this._hoveredItem = null;
+        this._dockHoverPill = null;
+        this._dockHoverTarget = null;
         this._previewBox = null;
         this._previewAppId = null;
         this._snapBox = null;
@@ -444,6 +446,108 @@ export default class ZeravoDesktopExtension extends Extension {
         }
     }
 
+    _isPanelLayout() {
+        try {
+            return !!this._d2dSettings?.get_boolean('panel-mode');
+        } catch (_e) {
+            return false;
+        }
+    }
+
+    _updateDockHoverPill(px, py) {
+        if (!this._isPanelLayout() || Main.overview.visible || Main.overview._shown) {
+            this._hideDockHoverPill();
+            return;
+        }
+        try {
+            const ext = Main.extensionManager.lookup(D2D_UUID);
+            const docks = ext?.stateObj?.docks;
+            if (!docks || !docks.length) {
+                this._hideDockHoverPill();
+                return;
+            }
+            let hitDock = null;
+            let hitActor = null;
+            for (const dock of docks) {
+                const candidates = [...(dock?._icons || [])];
+                if (dock?.dash?._showAppsIcon && !candidates.includes(dock.dash._showAppsIcon))
+                    candidates.push(dock.dash._showAppsIcon);
+                for (const c of candidates) {
+                    const target = c?._icon || c;
+                    if (target && this._isPointInActor(px, py, target)) {
+                        hitDock = dock;
+                        hitActor = target;
+                        break;
+                    }
+                }
+                if (hitActor)
+                    break;
+            }
+            if (!hitDock || !hitActor) {
+                this._hideDockHoverPill();
+                return;
+            }
+
+            const isDark = (this._ifaceSettings?.get_string('color-scheme') || 'prefer-dark').includes('dark');
+            const pillStyle = isDark
+                ? 'background-color: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 10px;'
+                : 'background-color: rgba(0, 0, 0, 0.09); border: 1px solid rgba(0, 0, 0, 0.12); border-radius: 10px;';
+
+            if (!this._dockHoverPill) {
+                this._dockHoverPill = new St.Widget({
+                    name: 'zeravos-dock-hover-pill',
+                    reactive: false,
+                    style: pillStyle,
+                });
+            } else {
+                this._dockHoverPill.style = pillStyle;
+            }
+
+            const curParent = this._dockHoverPill.get_parent();
+            if (curParent !== hitDock) {
+                if (curParent)
+                    curParent.remove_child(this._dockHoverPill);
+                hitDock.add_child(this._dockHoverPill);
+                if (hitDock.dash && hitDock.dash.get_parent() === hitDock)
+                    hitDock.set_child_below_sibling(this._dockHoverPill, hitDock.dash);
+            }
+
+            const [dx, dy] = hitDock.get_transformed_position();
+            const [ix, iy] = hitActor.get_transformed_position();
+            const [iw, ih] = hitActor.get_transformed_size();
+            if (!Number.isFinite(dx) || !Number.isFinite(ix) || iw < 4 || ih < 4) {
+                this._hideDockHoverPill();
+                return;
+            }
+            const pad = 6;
+            this._dockHoverPill.set_position(Math.round(ix - dx - pad), Math.round(iy - dy - pad));
+            this._dockHoverPill.set_size(Math.round(iw + pad * 2), Math.round(ih + pad * 2));
+            this._dockHoverPill.show();
+            this._dockHoverTarget = hitActor;
+        } catch (_e) {
+            this._hideDockHoverPill();
+        }
+    }
+
+    _hideDockHoverPill() {
+        this._dockHoverTarget = null;
+        if (this._dockHoverPill) {
+            try { this._dockHoverPill.hide(); } catch (_e) {}
+        }
+    }
+
+    _destroyDockHoverPill() {
+        this._dockHoverTarget = null;
+        if (this._dockHoverPill) {
+            try {
+                const p = this._dockHoverPill.get_parent();
+                if (p) p.remove_child(this._dockHoverPill);
+                this._dockHoverPill.destroy();
+            } catch (_e) {}
+            this._dockHoverPill = null;
+        }
+    }
+
     _onPointerMove(px, py) {
         if (Main.overview.visible || Main.overview._shown) {
             if (this._hoverTimer) {
@@ -451,9 +555,12 @@ export default class ZeravoDesktopExtension extends Extension {
                 this._hoverTimer = 0;
             }
             this._hoveredItem = null;
+            this._hideDockHoverPill();
             this._hidePreviewImmediate();
             return;
         }
+        this._updateDockHoverPill(px, py);
+
         // Keep popup alive while pointer is inside it
         if (this._previewBox && this._previewBox.visible && this._isPointInActor(px, py, this._previewBox)) {
             if (this._hideTimer) {
@@ -690,6 +797,10 @@ export default class ZeravoDesktopExtension extends Extension {
                 return;
             }
             const [px, py, mods] = global.get_pointer();
+
+            if (this._dockHoverTarget && !this._isPointInActor(px, py, this._dockHoverTarget)) {
+                this._hideDockHoverPill();
+            }
 
             // Cancel pending hover preview or hide visible preview if pointer left both dock icon and preview box
             if (this._hoverTimer && this._hoveredItem) {
@@ -1276,6 +1387,7 @@ export default class ZeravoDesktopExtension extends Extension {
             this._periodicGeomTimer = 0;
         }
         this._hidePreviewImmediate();
+        this._destroyDockHoverPill();
 
         if (this._startupId) {
             Main.sessionMode.hasOverview = this._realHasOverview;
