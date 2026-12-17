@@ -1,0 +1,14 @@
+[Desktop Entry]
+Name=ZeravoOS Security
+Name[pt_BR]=Segurança do ZeravoOS
+Name[es]=Seguridad de ZeravoOS
+Comment=Antivirus (ClamAV/ClamTK) and Firewall (UFW) Security Center
+Comment[pt_BR]=Central de Segurança com Antivírus (ClamAV/ClamTK) e Firewall (UFW)
+Exec=/usr/local/bin/zeravos-security
+Icon=zeravos-security
+Terminal=false
+Type=Application
+Categories=System;Settings;Security;GTK;
+Keywords=security;antivirus;virus;clamav;clamtk;firewall;ufw;defender;seguranca;
+StartupNotify=true
+StartupWMClass=org.zeravos.Security

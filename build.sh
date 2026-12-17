@@ -196,6 +196,10 @@ apt-get install -y --no-install-recommends \
     file-roller \
     vlc \
     timeshift \
+    clamav \
+    clamav-freshclam \
+    clamtk \
+    ufw \
     gnome-software \
     gnome-software-plugin-flatpak \
     flatpak \
@@ -208,6 +212,31 @@ apt-get install -y --no-install-recommends \
     git \
     nano \
     unzip
+
+# Configure ZeravoOS Security defaults: UFW Firewall enabled (deny incoming, allow outgoing)
+# and ClamAV Freshclam automatic daily virus-definition updates
+if [ -f /etc/ufw/ufw.conf ]; then
+    sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+fi
+if [ -f /etc/default/ufw ]; then
+    sed -i 's/^DEFAULT_INPUT_POLICY=.*/DEFAULT_INPUT_POLICY="DROP"/' /etc/default/ufw
+    sed -i 's/^DEFAULT_OUTPUT_POLICY=.*/DEFAULT_OUTPUT_POLICY="ACCEPT"/' /etc/default/ufw
+fi
+systemctl enable ufw >/dev/null 2>&1 || true
+
+if [ -f /etc/clamav/freshclam.conf ]; then
+    if grep -qE '^[#[:space:]]*Checks[[:space:]]+' /etc/clamav/freshclam.conf; then
+        sed -i -E 's|^[#[:space:]]*Checks[[:space:]]+.*|Checks 1|' /etc/clamav/freshclam.conf
+    else
+        echo "Checks 1" >> /etc/clamav/freshclam.conf
+    fi
+fi
+systemctl enable clamav-freshclam >/dev/null 2>&1 || true
+mkdir -p /var/lib/zeravos
+echo "daily" > /var/lib/zeravos/av-schedule
+chmod 0644 /var/lib/zeravos/av-schedule
+# Pre-fetch ClamAV virus definitions into the ISO when network is available (best-effort)
+freshclam --quiet || true
 
 # Remove Firefox if present and install Brave Browser
 apt-get purge -y firefox firefox-l10n-pt-br 2>/dev/null || true
@@ -562,6 +591,13 @@ cp "$REPO_DIR/config/desktop/hello/zeravos-hello.py" "$CHROOT/usr/local/bin/zera
 chmod +x "$CHROOT/usr/local/bin/zeravos-hello"
 cp "$REPO_DIR/config/desktop/hello/zeravos-hello.desktop" "$CHROOT/usr/share/applications/zeravos-hello.desktop"
 
+# ZeravoOS Security (Antivirus ClamAV/ClamTK + UFW Firewall)
+cp "$REPO_DIR/config/desktop/security/zeravos-security.py" "$CHROOT/usr/local/bin/zeravos-security"
+chmod +x "$CHROOT/usr/local/bin/zeravos-security"
+cp "$REPO_DIR/config/desktop/security/zeravos-security-helper" "$CHROOT/usr/local/bin/zeravos-security-helper"
+chmod 0755 "$CHROOT/usr/local/bin/zeravos-security-helper"
+cp "$REPO_DIR/config/desktop/security/zeravos-security.desktop" "$CHROOT/usr/share/applications/zeravos-security.desktop"
+
 # ZeravoOS App Updater & System Updater
 cp "$REPO_DIR/config/desktop/updater/zeravos-app-updater.py" "$CHROOT/usr/local/bin/zeravos-app-updater"
 chmod +x "$CHROOT/usr/local/bin/zeravos-app-updater"
@@ -578,6 +614,7 @@ mkdir -p "$CHROOT/usr/share/icons/hicolor/256x256/apps" "$CHROOT/usr/share/icons
 cp "$REPO_DIR/assets/icons/zeravos-file-explorer.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-file-explorer.svg"
 cp "$REPO_DIR/assets/icons/zeravos-appearance.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-appearance.svg"
 cp "$REPO_DIR/assets/icons/zeravos-hello.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-hello.svg"
+cp "$REPO_DIR/assets/icons/zeravos-security.svg" "$CHROOT/usr/share/icons/hicolor/scalable/apps/zeravos-security.svg"
 cp "$REPO_DIR/assets/icons/zeravos-clipboard.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-clipboard.png"
 cp "$REPO_DIR/assets/icons/zeravos-app-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-app-updater.png"
 cp "$REPO_DIR/assets/icons/zeravos-system-updater.png" "$CHROOT/usr/share/icons/hicolor/256x256/apps/zeravos-system-updater.png"

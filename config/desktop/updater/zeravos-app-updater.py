@@ -29,6 +29,7 @@ PROTECTED_DESKTOP_IDS = {
     "zeravos-system-updater.desktop",
     "zeravos-clipboard.desktop",
     "zeravos-hello.desktop",
+    "zeravos-security.desktop",
     "calamares.desktop",
     "gnome-ubuntu-panel.desktop",
     "org.gnome.tweaks.desktop",
@@ -38,6 +39,7 @@ PROTECTED_PACKAGES = {
     "nautilus", "gnome-control-center", "gnome-terminal", "gnome-software",
     "gnome-shell", "ubuntu-session", "gdm3", "xorg", "systemd", "sudo", "apt",
     "calamares", "gnome-tweaks", "python3", "bash", "zsh", "coreutils",
+    "ufw", "clamav", "clamav-freshclam", "clamtk",
 }
 
 

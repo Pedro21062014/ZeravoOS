@@ -1,0 +1,167 @@
+#!/bin/bash
+# ZeravoOS Security privileged helper — manages UFW Firewall & ClamAV/Freshclam updates safely.
+set -euo pipefail
+
+STATE_DIR="/var/lib/zeravos"
+UFW_CACHE="$STATE_DIR/ufw-status.txt"
+AV_SCHED_FILE="$STATE_DIR/av-schedule"
+mkdir -p "$STATE_DIR"
+chmod 0755 "$STATE_DIR"
+
+snapshot_ufw() {
+    if command -v ufw >/dev/null 2>&1; then
+        {
+            echo "===VERBOSE==="
+            ufw status verbose 2>&1 || true
+            echo "===NUMBERED==="
+            ufw status numbered 2>&1 || true
+        } > "$UFW_CACHE.tmp"
+        chmod 0644 "$UFW_CACHE.tmp"
+        mv -f "$UFW_CACHE.tmp" "$UFW_CACHE"
+    fi
+}
+
+cmd="${1:-}"
+shift || true
+
+case "$cmd" in
+    ufw-snapshot)
+        snapshot_ufw
+        ;;
+    ufw-enable)
+        ufw --force enable
+        systemctl enable ufw >/dev/null 2>&1 || true
+        snapshot_ufw
+        ;;
+    ufw-disable)
+        ufw disable
+        snapshot_ufw
+        ;;
+    ufw-policy)
+        dir="${1:-}"
+        pol="${2:-}"
+        if [[ "$dir" != "incoming" && "$dir" != "outgoing" ]]; then
+            echo "Invalid direction: $dir" >&2
+            exit 1
+        fi
+        if [[ "$pol" != "allow" && "$pol" != "deny" && "$pol" != "reject" ]]; then
+            echo "Invalid policy: $pol" >&2
+            exit 1
+        fi
+        ufw default "$pol" "$dir"
+        snapshot_ufw
+        ;;
+    ufw-rule)
+        act="${1:-}"
+        spec="${2:-}"
+        if [[ "$act" != "allow" && "$act" != "deny" && "$act" != "reject" ]]; then
+            echo "Invalid action: $act" >&2
+            exit 1
+        fi
+        if [[ ! "$spec" =~ ^[A-Za-z0-9:/._-]+$ ]]; then
+            echo "Invalid rule spec: $spec" >&2
+            exit 1
+        fi
+        ufw "$act" "$spec"
+        snapshot_ufw
+        ;;
+    ufw-delete)
+        num="${1:-}"
+        if [[ ! "$num" =~ ^[0-9]+$ ]]; then
+            echo "Invalid rule number: $num" >&2
+            exit 1
+        fi
+        ufw --force delete "$num"
+        snapshot_ufw
+        ;;
+    freshclam-now)
+        was_active=0
+        if systemctl is-active --quiet clamav-freshclam 2>/dev/null; then
+            was_active=1
+            systemctl stop clamav-freshclam || true
+        fi
+        rc=0
+        freshclam || rc=$?
+        if [ "$was_active" -eq 1 ]; then
+            systemctl start clamav-freshclam || true
+        fi
+        exit "$rc"
+        ;;
+    freshclam-schedule)
+        mode="${1:-}"
+        CONF="/etc/clamav/freshclam.conf"
+        set_checks() {
+            local n="$1"
+            if [ -f "$CONF" ]; then
+                if grep -qE '^[#[:space:]]*Checks[[:space:]]+' "$CONF"; then
+                    sed -i -E "s|^[#[:space:]]*Checks[[:space:]]+.*|Checks $n|" "$CONF"
+                else
+                    echo "Checks $n" >> "$CONF"
+                fi
+            fi
+        }
+        # Remove custom weekly timer if switching away
+        disable_weekly_timer() {
+            systemctl disable --now zeravos-freshclam-weekly.timer >/dev/null 2>&1 || true
+            rm -f /etc/systemd/system/zeravos-freshclam-weekly.timer /etc/systemd/system/zeravos-freshclam-weekly.service
+            systemctl daemon-reload >/dev/null 2>&1 || true
+        }
+        case "$mode" in
+            off)
+                disable_weekly_timer
+                systemctl disable --now clamav-freshclam >/dev/null 2>&1 || true
+                echo "off" > "$AV_SCHED_FILE"
+                ;;
+            6h)
+                disable_weekly_timer
+                set_checks 4
+                systemctl enable --now clamav-freshclam >/dev/null 2>&1 || true
+                systemctl restart clamav-freshclam >/dev/null 2>&1 || true
+                echo "6h" > "$AV_SCHED_FILE"
+                ;;
+            daily)
+                disable_weekly_timer
+                set_checks 1
+                systemctl enable --now clamav-freshclam >/dev/null 2>&1 || true
+                systemctl restart clamav-freshclam >/dev/null 2>&1 || true
+                echo "daily" > "$AV_SCHED_FILE"
+                ;;
+            weekly)
+                systemctl disable --now clamav-freshclam >/dev/null 2>&1 || true
+                cat > /etc/systemd/system/zeravos-freshclam-weekly.service << 'SVC_EOF'
+[Unit]
+Description=ZeravoOS Weekly ClamAV Virus Database Update
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/freshclam --quiet
+SVC_EOF
+                cat > /etc/systemd/system/zeravos-freshclam-weekly.timer << 'TMR_EOF'
+[Unit]
+Description=Run ClamAV freshclam weekly
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+TMR_EOF
+                systemctl daemon-reload >/dev/null 2>&1 || true
+                systemctl enable --now zeravos-freshclam-weekly.timer >/dev/null 2>&1 || true
+                echo "weekly" > "$AV_SCHED_FILE"
+                ;;
+            *)
+                echo "Invalid schedule: $mode" >&2
+                exit 1
+                ;;
+        esac
+        chmod 0644 "$AV_SCHED_FILE"
+        ;;
+    *)
+        echo "Unknown command: $cmd" >&2
+        exit 1
+        ;;
+esac
